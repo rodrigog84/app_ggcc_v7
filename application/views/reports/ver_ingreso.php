@@ -1,3 +1,8 @@
+<?php get_instance()->load->view('payment/_conc_estilos'); ?>
+<?php
+  // Escapa el texto sin volver a codificar entidades HTML ya guardadas; vacío => guion
+  $cv_txt = function($v){ $v = trim((string)$v); return $v === '' ? '<span class="cv-vacio">&mdash;</span>' : htmlspecialchars($v, ENT_QUOTES, 'UTF-8', false); };
+?>
         <!-- Main content -->
         <section class="content" >
         <?php if(isset($message)): ?>
@@ -12,93 +17,67 @@
           </div>
           <br>
           <?php endif; ?>                 
+
+          <?php if($existe){ ?>
+          <div class="cv-hero cv-pos">
+            <div class="cv-hero-ico"><i class="fa fa-arrow-down"></i></div>
+            <div class="cv-hero-tit">
+              <div class="cv-eyebrow">Ingreso</div>
+              <h2><?php echo $cv_txt($ingreso->proveedor);?></h2>
+            </div>
+            <div class="cv-hero-monto"><small>Monto</small>$&nbsp;<?php echo number_format($ingreso->monto,0,'.','.');?></div>
+          </div>
+          <?php } ?>
+
           <div class="row">
             
             <div class="col-md-12">
 
-              <div class="box box-primary">
-                <div class="box-header with-border">
-                  <h3 class="box-title">Ver Ingreso</h3>  
-                </div><!-- /.box-header -->
-                <div class="box-body">
-                        <div class="row">
-                          <div class='col-md-6'>
-                            <div class="form-group">
-                              <label for="concepto">Proveedor</label>    
-                              <input type="text" class="form-control" name="proveedor" id="proveedor"  readonly value="<?php echo $existe ? $ingreso->proveedor : '';?>">
-                            </div>
-                          </div>                        
-                          <div class='col-md-6'>
-                            <div class="form-group">
-                              <label for="tipodoctrib">Tipo Documento Tributario</label>    
-                              <input type="text" class="form-control" name="tipodoctrib" id="tipodoctrib"  readonly value="<?php echo $existe ? $ingreso->tipodocumentotributario : '';?>">
-                            </div>
-                          </div>
-                        </div>
-
-                        <div class="row">
-                          <div class='col-md-6'>
-                            <div class="form-group">
-                              <label for="periodo">Nro. Documento</label>    
-                              <input type="text" class="form-control" name="nrodocumento" id="nrodocumento"  readonly value="<?php echo $existe ? $ingreso->nrodocumento : '';?>">
-                            </div>
-                          </div>
-                          <div class='col-md-6'> 
-                              <div class="form-group">                    
-                              <label for="fecha">Fecha Documento</label>
-                              <input type="text" class="form-control" name="fechadoc" id="fechadoc"  readonly value="<?php echo $existe ? $ingreso->fecdocumento : '';?>">
-                              </div>
-                          </div>
-                        </div>    
-
-
-                        <div class="row">
-                          <div class='col-md-6'> 
-                            <div class="form-group">
-                              <label for="concepto">Concepto</label>    
-                              <input type="text" class="form-control" name="concepto" id="concepto"  readonly value="<?php echo $existe ? $ingreso->concepto : '';?>">
-                            </div>
-
-                          </div>   
-                          <div class='col-md-6'> 
-                            <div class="form-group"> 
-
-                              <label for="monto">Monto</label>    
-                              <div class="input-group">
-                                <span class="input-group-addon">$</span>
-                                <input type="text" class="form-control" name="monto" id="monto" readonly value="<?php echo $existe ? number_format($ingreso->monto,0,'.','.') : '';?>">
-                              </div>
-                            </div>
-                          </div>    
-                        </div>
-
-
-
-                        <div class="row">
-                          <div class='col-md-6'> 
-                            <div class="form-group">
-                              <label for="fecvencimiento">Fecha Vencimiento</label>    
-                              <input type="text" class="form-control" name="fecvencimiento" id="fecvencimiento"  readonly value="<?php echo $existe ? $ingreso->fecvencimiento : '';?>">
-                            </div>
-
-                          </div>   
-                          <div class='col-md-6'> 
-                            <div class="form-group"> 
-                              <label for="descripcion">Descripci&oacute;n</label>    
-                              <textarea class="form-control" rows="3" name="descripcion" id="descripcion" readonly><?php echo $existe ? $ingreso->descripcion : '';?></textarea>
-                            </div>
-                          </div>    
-                        </div>
-
-                  </div><!-- /.box-body -->
-
-                  <div class="box-footer">
-                    <a href="javascript:history.back(1)" class="btn btn-default">Volver</a>
+              <div class="cv-card cv-card-primary">
+                <div class="cv-card-head"><i class="fa fa-file-text-o"></i>Detalle del Ingreso</div>
+                <div class="cv-card-body">
+                  <div class="cv-grid">
+                    <div class="cv-campo">
+                      <label for="proveedor">Proveedor</label>
+                      <div class="cv-valor" id="proveedor"><?php echo $cv_txt($existe ? $ingreso->proveedor : '');?></div>
+                    </div>
+                    <div class="cv-campo">
+                      <label for="tipodoctrib">Tipo Documento Tributario</label>
+                      <div class="cv-valor" id="tipodoctrib"><?php echo $cv_txt($existe ? $ingreso->tipodocumentotributario : '');?></div>
+                    </div>
+                    <div class="cv-campo">
+                      <label for="nrodocumento">Nro. Documento</label>
+                      <div class="cv-valor" id="nrodocumento"><?php echo $cv_txt($existe ? $ingreso->nrodocumento : '');?></div>
+                    </div>
+                    <div class="cv-campo">
+                      <label for="fechadoc">Fecha Documento</label>
+                      <div class="cv-valor" id="fechadoc"><?php echo $cv_txt($existe ? $ingreso->fecdocumento : '');?></div>
+                    </div>
+                    <div class="cv-campo">
+                      <label for="concepto">Concepto</label>
+                      <div class="cv-valor" id="concepto"><?php echo $cv_txt($existe ? $ingreso->concepto : '');?></div>
+                    </div>
+                    <div class="cv-campo">
+                      <label for="monto">Monto</label>
+                      <div class="cv-valor" id="monto"><?php echo $existe ? '$&nbsp;'.number_format($ingreso->monto,0,'.','.') : $cv_txt('');?></div>
+                    </div>
+                    <div class="cv-campo">
+                      <label for="fecvencimiento">Fecha Vencimiento</label>
+                      <div class="cv-valor" id="fecvencimiento"><?php echo $cv_txt($existe ? $ingreso->fecvencimiento : '');?></div>
+                    </div>
+                    <div class="cv-campo">
+                      <label for="descripcion">Descripci&oacute;n</label>
+                      <div class="cv-valor" id="descripcion" style="white-space:pre-line;"><?php echo $cv_txt($existe ? $ingreso->descripcion : '');?></div>
+                    </div>
                   </div>
-           
+                  <div style="height:10px;"></div>
+                </div><!-- /.cv-card-body -->
 
+                <div class="cv-card-foot">
+                  <a href="javascript:history.back(1)" class="btn btn-cv btn-cv-volver" style="margin-left:0;"><i class="fa fa-arrow-left"></i>&nbsp; Volver</a>
+                </div>
 
-              </div><!-- /.box -->
+              </div><!-- /.cv-card -->
 
             </div>
           </div>

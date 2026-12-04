@@ -415,6 +415,105 @@ class Main extends CI_Controller
 
 
 
+    /**
+     * Indicadores adicionales del dashboard del administrador de comunidad (abonos del mes, por conciliar,
+     * morosidad, último período y últimos abonos). Se piden por AJAX después de cargar el dashboard para no
+     * retrasarlo. Responde JSON con dos fragmentos HTML: 'pulso' y 'abonos'.
+     */
+    public function dashboard_indicadores()
+    {
+        $this->output->set_content_type('application/json');
+
+        // solo para administradores de comunidad con una comunidad ya seleccionada
+        if ($this->session->userdata('level') != 1 || !$this->session->userdata('comunidadid')) {
+            $this->output->set_status_header(403);
+            $this->output->set_output(json_encode(array('error' => 'forbidden')));
+            return;
+        }
+
+        $comunidadid = $this->session->userdata('comunidadid');
+        // libera el bloqueo del archivo de sesión: así estas consultas no frenan otras páginas ni otras peticiones del mismo usuario
+        session_write_close();
+
+        try {
+            $this->load->model('report');
+            $data = array('db_ind' => $this->report->get_indicadores_dashboard_adm($comunidadid));
+
+            $this->output->set_output(json_encode(array(
+                'pulso' => $this->load->view('dashboard_pulso', $data, TRUE),
+                'abonos' => $this->load->view('dashboard_abonos', $data, TRUE)
+            ), JSON_INVALID_UTF8_SUBSTITUTE));
+        } catch (Throwable $e) {
+            log_message('error', 'dashboard_indicadores: ' . $e->getMessage());
+            $this->output->set_status_header(500);
+            $this->output->set_output(json_encode(array('error' => 'error')));
+        }
+    }
+
+
+    /**
+     * Pantalla "Análisis de Gestión" del administrador de comunidad: antigüedad de la deuda, cobranza por período
+     * e ingresos vs. egresos. Los datos se cargan por AJAX desde dashboard_graficos().
+     * Se abre desde el dashboard (no tiene entrada de menú); solo para administradores con comunidad seleccionada.
+     */
+    public function analisis_gestion()
+    {
+        if ($this->session->userdata('level') != 1 || !$this->session->userdata('comunidadid')) {
+            redirect('main/dashboard');
+        }
+
+        $vars['content_menu'] = array(
+            'menu' => 'Informaci&oacute;n',
+            'title' => 'Informaci&oacute;n',
+            'subtitle' => 'An&aacute;lisis de Gesti&oacute;n'
+        );
+        $vars['content_view'] = 'analisis_gestion';
+        $vars['highchartsGraph'] = true;
+
+        $this->load->view('template', $vars);
+    }
+
+
+    /**
+     * Datos de los gráficos de la pantalla Análisis de Gestión.
+     * $grafico: antiguedad | cobranza | flujo. Se piden por AJAX, uno por gráfico, para que carguen en paralelo.
+     */
+    public function dashboard_graficos($grafico = '')
+    {
+        $this->output->set_content_type('application/json');
+
+        if ($this->session->userdata('level') != 1 || !$this->session->userdata('comunidadid')) {
+            $this->output->set_status_header(403);
+            $this->output->set_output(json_encode(array('error' => 'forbidden')));
+            return;
+        }
+
+        $comunidadid = $this->session->userdata('comunidadid');
+        // libera el bloqueo de sesión para permitir que los 3 gráficos se consulten en paralelo
+        session_write_close();
+
+        try {
+            $this->load->model('report');
+            if ($grafico == 'antiguedad') {
+                $data = $this->report->get_antiguedad_deuda_adm($comunidadid);
+            } else if ($grafico == 'cobranza') {
+                $data = $this->report->get_cobranza_periodos_adm($comunidadid);
+            } else if ($grafico == 'flujo') {
+                $data = $this->report->get_flujo_mensual_adm($comunidadid);
+            } else {
+                $this->output->set_status_header(404);
+                $this->output->set_output(json_encode(array('error' => 'not_found')));
+                return;
+            }
+            $this->output->set_output(json_encode(array('data' => $data), JSON_INVALID_UTF8_SUBSTITUTE));
+        } catch (Throwable $e) {
+            log_message('error', 'dashboard_graficos(' . $grafico . '): ' . $e->getMessage());
+            $this->output->set_status_header(500);
+            $this->output->set_output(json_encode(array('error' => 'error')));
+        }
+    }
+
+
     public function destroy_data_session()
     {
         $this->session->unset_userdata('comunidadid');

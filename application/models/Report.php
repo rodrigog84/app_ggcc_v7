@@ -521,6 +521,228 @@ class Report extends CI_Model
 	}	
 
 
+	/**
+	 * Indicadores adicionales para el dashboard del administrador de comunidad.
+	 * Solo consultas de lectura; cualquier fallo devuelve valores en cero para no romper el dashboard.
+	 */
+	public function get_indicadores_dashboard_adm($idcomunidad){
+
+		$id = (int)$idcomunidad;
+		$ind = array(
+			'abonos_mes_num' => 0, 'abonos_mes_monto' => 0,
+			'abonos_mes_ant_monto' => 0, 'abonos_var_porc' => null,
+			'por_conciliar_num' => 0, 'por_conciliar_desde' => null,
+			'prop_total' => 0, 'prop_morosas' => 0, 'prop_morosas_porc' => 0,
+			'periodo_nombre' => null, 'periodo_vencimiento' => null, 'periodo_dias_venc' => null,
+			'periodo_monto' => 0, 'periodo_abonado' => 0, 'periodo_porc_pagado' => 0,
+			'ultimos_abonos' => array()
+		);
+
+		try {
+			// ---- abonos del mes actual (hasta hoy) vs. el mismo tramo del mes anterior, por fecha de pago ----
+			// (comparar el mes completo contra un mes recién iniciado daría siempre una caída)
+			$hoy = date('Y-m-d');
+			$mes_ini = date('Y-m-01');
+			$ant_ini = date('Y-m-01', strtotime('first day of last month'));
+			$ant_dias = (int)date('t', strtotime($ant_ini));
+			$ant_fin = date('Y-m-', strtotime($ant_ini)) . str_pad(min((int)date('j'), $ant_dias), 2, '0', STR_PAD_LEFT);
+
+			// una sola lectura de gc_listado_abonos para: abonos del mes, mes anterior y abonos por conciliar
+			$q = $this->db->query("select
+									coalesce(sum(case when activo = 1 and fechapago between '" . $mes_ini . "' and '" . $hoy . "' then 1 else 0 end),0) as mes_num,
+									coalesce(sum(case when activo = 1 and fechapago between '" . $mes_ini . "' and '" . $hoy . "' then monto else 0 end),0) as mes_monto,
+									coalesce(sum(case when activo = 1 and fechapago between '" . $ant_ini . "' and '" . $ant_fin . "' then monto else 0 end),0) as ant_monto,
+									coalesce(sum(case when activo = 1 and fechaconciliacion is null then 1 else 0 end),0) as pend_num,
+									min(case when activo = 1 and fechaconciliacion is null then fechapago else null end) as pend_desde
+									from gc_listado_abonos
+									where idcomunidad = " . $id);
+			$por_conciliar = 0;
+			if($q){
+				$r = $q->row();
+				$ind['abonos_mes_num'] = (int)$r->mes_num;
+				$ind['abonos_mes_monto'] = (int)$r->mes_monto;
+				$ind['abonos_mes_ant_monto'] = (int)$r->ant_monto;
+				$por_conciliar += (int)$r->pend_num;
+				$ind['por_conciliar_desde'] = $r->pend_desde;
+			}
+
+			if($ind['abonos_mes_ant_monto'] > 0){
+				$ind['abonos_var_porc'] = round((($ind['abonos_mes_monto'] - $ind['abonos_mes_ant_monto']) / $ind['abonos_mes_ant_monto']) * 100, 0);
+			}
+
+			// ---- movimientos de banco pendientes de conciliar (mismos criterios que Banco > Conciliación) ----
+			$q = $this->db->query("select count(*) as num from gc_listado_pagos where idcomunidad = " . $id . " and activo = 1 and fechaconciliacion is null");
+			if($q){ $por_conciliar += (int)$q->row()->num; }
+
+			$q = $this->db->query("select count(*) as num from gc_cartola_caja cc left join gc_ingresos i on cc.idingreso = i.id
+									where cc.idcomunidad = " . $id . " and (cc.idingreso is not null or cc.exingreso = 1) and (i.tipoingreso <> 'na' or i.tipoingreso is null)
+									and cc.activo = 1 and cc.fechaconciliacion is null");
+			if($q){ $por_conciliar += (int)$q->row()->num; }
+
+			$ind['por_conciliar_num'] = $por_conciliar;
+
+			// ---- propiedades con deuda ----
+			$q = $this->db->query("select count(*) as total, coalesce(sum(saldo_publicado > 0),0) as morosas
+									from gc_propiedad where idcomunidad = " . $id . " and active = 1");
+			if($q){
+				$r = $q->row();
+				$ind['prop_total'] = (int)$r->total;
+				$ind['prop_morosas'] = (int)$r->morosas;
+				$ind['prop_morosas_porc'] = $ind['prop_total'] > 0 ? round(($ind['prop_morosas'] / $ind['prop_total']) * 100, 0) : 0;
+			}
+
+			// ---- último período publicado y cuánto se ha pagado de él ----
+			$q = $this->db->query("select p.id, p.mes, p.anno, pe.fecha_vencimiento
+									from gc_periodo p
+									inner join gc_periodo_estado pe on p.id = pe.idperiodo and pe.idcomunidad = " . $id . "
+									where pe.publica is not null
+									order by p.anno desc, p.mes desc
+									limit 1");
+			$periodo = $q ? $q->row() : null;
+			if($periodo){
+				$ind['periodo_nombre'] = date2string($periodo->mes, $periodo->anno);
+				if(!is_null($periodo->fecha_vencimiento) && $periodo->fecha_vencimiento != '0000-00-00'){
+					$ind['periodo_vencimiento'] = $periodo->fecha_vencimiento;
+					$ind['periodo_dias_venc'] = (int)floor((strtotime($periodo->fecha_vencimiento) - strtotime(date('Y-m-d'))) / 86400);
+				}
+				$q = $this->db->query("select coalesce(sum(gp.monto),0) as monto, coalesce(sum(gp.abonado),0) as abonado
+										from gc_ggcc_propiedad gp
+										inner join gc_propiedad p on gp.idpropiedad = p.id
+										where p.idcomunidad = " . $id . " and p.active = 1 and gp.idperiodo = " . (int)$periodo->id);
+				if($q){
+					$r = $q->row();
+					$ind['periodo_monto'] = (int)$r->monto;
+					$ind['periodo_abonado'] = (int)$r->abonado;
+					$ind['periodo_porc_pagado'] = $ind['periodo_monto'] > 0 ? max(0, min(100, round(($ind['periodo_abonado'] / $ind['periodo_monto']) * 100, 0))) : 0;
+				}
+			}
+
+			// ---- últimos abonos registrados ----
+			// se ordena por id (clave primaria, correlativo) y se acota primero a 6 filas: evita ordenar todos los abonos
+			// de la comunidad (filas muy anchas por pdf_content) y baja la consulta de ~0,5 s a unos pocos ms
+			$q = $this->db->query("select la.id, la.folio, la.monto, la.fechapago, la.fechaconciliacion, p.numero
+									from (select id from gc_listado_abonos where idcomunidad = " . $id . " and activo = 1 order by id desc limit 6) as t
+									inner join gc_listado_abonos la on la.id = t.id
+									inner join gc_propiedad p on la.idpropiedad = p.id
+									order by la.id desc");
+			if($q){ $ind['ultimos_abonos'] = $q->result(); }
+
+		} catch (Throwable $e) {
+			log_message('error', 'get_indicadores_dashboard_adm: ' . $e->getMessage());
+		}
+
+		return $ind;
+	}
+
+
+	/**
+	 * Antigüedad del gasto común impago: saldo por tramo de días vencidos (según fecha de vencimiento del período).
+	 * Mismo criterio de base que el ranking de morosos: períodos publicados y saldo > 0.
+	 */
+	public function get_antiguedad_deuda_adm($idcomunidad){
+
+		$id = (int)$idcomunidad;
+		$res = array('vigente' => 0, 'd1_30' => 0, 'd31_60' => 0, 'd61_90' => 0, 'd90_mas' => 0);
+
+		// straight_join: parte por las propiedades de la comunidad (pocas) y no por toda la tabla de gasto común
+		$q = $this->db->query("select straight_join
+								coalesce(sum(case when pe.fecha_vencimiento is null or pe.fecha_vencimiento >= curdate() then gp.saldo end),0) as vigente,
+								coalesce(sum(case when datediff(curdate(), pe.fecha_vencimiento) between 1 and 30 then gp.saldo end),0) as d1_30,
+								coalesce(sum(case when datediff(curdate(), pe.fecha_vencimiento) between 31 and 60 then gp.saldo end),0) as d31_60,
+								coalesce(sum(case when datediff(curdate(), pe.fecha_vencimiento) between 61 and 90 then gp.saldo end),0) as d61_90,
+								coalesce(sum(case when datediff(curdate(), pe.fecha_vencimiento) > 90 then gp.saldo end),0) as d90_mas
+								from gc_propiedad p
+								inner join gc_ggcc_propiedad gp on gp.idpropiedad = p.id
+								inner join gc_periodo_estado pe on pe.idperiodo = gp.idperiodo and pe.idcomunidad = " . $id . "
+								where p.idcomunidad = " . $id . " and p.active = 1
+								and gp.saldo > 0 and pe.publica is not null");
+		if($q){
+			$r = $q->row();
+			foreach($res as $k => $v){ $res[$k] = (int)$r->$k; }
+		}
+		return $res;
+	}
+
+
+	/**
+	 * Cobranza de los últimos 12 períodos publicados: gasto común emitido vs. lo abonado hasta hoy.
+	 */
+	public function get_cobranza_periodos_adm($idcomunidad){
+
+		$id = (int)$idcomunidad;
+		$periodos = array();
+
+		$q = $this->db->query("select p.id, p.mes, p.anno
+								from gc_periodo p
+								inner join gc_periodo_estado pe on pe.idperiodo = p.id and pe.idcomunidad = " . $id . "
+								where pe.publica is not null
+								order by p.anno desc, p.mes desc
+								limit 12");
+		$lista = $q ? $q->result() : array();
+		if(count($lista) == 0){ return $periodos; }
+
+		$ids = array();
+		foreach($lista as $p){ $ids[] = (int)$p->id; }
+
+		$q = $this->db->query("select straight_join gp.idperiodo, coalesce(sum(gp.monto),0) as monto, coalesce(sum(gp.abonado),0) as abonado
+								from gc_propiedad pr
+								inner join gc_ggcc_propiedad gp on gp.idpropiedad = pr.id
+								where pr.idcomunidad = " . $id . " and pr.active = 1
+								and gp.idperiodo in (" . implode(',', $ids) . ")
+								group by gp.idperiodo");
+		$totales = array();
+		if($q){ foreach($q->result() as $t){ $totales[(int)$t->idperiodo] = $t; } }
+
+		foreach(array_reverse($lista) as $p){
+			$monto = isset($totales[(int)$p->id]) ? (int)$totales[(int)$p->id]->monto : 0;
+			$abonado = isset($totales[(int)$p->id]) ? (int)$totales[(int)$p->id]->abonado : 0;
+			$periodos[] = array(
+				'periodo' => date2string($p->mes, $p->anno),
+				'emitido' => $monto,
+				'pagado' => $abonado,
+				'porc' => $monto > 0 ? max(0, min(100, round(($abonado / $monto) * 100, 1))) : 0
+			);
+		}
+		return $periodos;
+	}
+
+
+	/**
+	 * Flujo de caja de los últimos 12 meses (por fecha de pago): ingresos, egresos y resultado neto.
+	 */
+	public function get_flujo_mensual_adm($idcomunidad){
+
+		$id = (int)$idcomunidad;
+		$meses = array();
+		$nombres = array(1=>'Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic');
+
+		// 12 meses terminando en el actual, con ceros donde no hay movimientos
+		for($i = 11; $i >= 0; $i--){
+			$ts = strtotime(date('Y-m-01') . ' -' . $i . ' month');
+			$meses[date('Y-m', $ts)] = array('mes' => $nombres[(int)date('n', $ts)] . ' ' . date('y', $ts), 'ingresos' => 0, 'egresos' => 0, 'neto' => 0);
+		}
+		reset($meses);
+		$desde = key($meses) . '-01';
+
+		$q = $this->db->query("select date_format(fechapago, '%Y-%m') as ym,
+								coalesce(sum(case when monto > 0 then monto end),0) as ingresos,
+								coalesce(sum(case when monto < 0 then -monto end),0) as egresos
+								from gc_cartola_caja
+								where idcomunidad = " . $id . " and activo = 1 and fechapago >= '" . $desde . "'
+								group by ym");
+		if($q){
+			foreach($q->result() as $r){
+				if(isset($meses[$r->ym])){
+					$meses[$r->ym]['ingresos'] = (int)$r->ingresos;
+					$meses[$r->ym]['egresos'] = (int)$r->egresos;
+					$meses[$r->ym]['neto'] = (int)$r->ingresos - (int)$r->egresos;
+				}
+			}
+		}
+		return array_values($meses);
+	}
+
+
 	public function get_resumen_medios_pago(){
 
 		$this->db->select('fp.nombre, sum(la.monto) as monto',false)

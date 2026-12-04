@@ -131,9 +131,10 @@
                        <input type="hidden" id="numero" name="numero" value="<?php echo $datosdeuda->numero;?>">
                        <input type="hidden" id="idpropiedad" name="idpropiedad" value="<?php echo $datosdeuda->id;?>">
                        <input type="hidden" id="deudatotal" name="deudatotal" value="<?php echo $datosdeuda->saldo_publicado;?>">
+                       <input type="hidden" id="form_token" name="form_token" value="<?php echo $form_token;?>">
                   </div><!-- /.box-body -->
                   <div class="box-footer">
-                    <button type="submit" class="btn btn-success">Abonar</button>
+                    <button type="submit" id="btn_abonar" class="btn btn-success">Abonar</button>
 
                     &nbsp;&nbsp;
                     <a href="<?php echo base_url();?>payments/abonar_ggcc" class="btn btn-default">Volver</a>                    
@@ -367,6 +368,10 @@ $(document).ready(function() {
                 }
             }                           
         }
+    })
+    .on('success.form.fv', function(e) {
+        // formulario válido: se bloquea el botón para que un doble clic no envíe (y registre) el abono dos veces
+        $('#btn_abonar').prop('disabled', true).text('Registrando...');
     })
     .find('.miles').mask('000.000.000.000.000', {reverse: true});  
 

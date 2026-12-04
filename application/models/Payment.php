@@ -398,6 +398,32 @@ public function get_egresos_totales_by_periodo($comunidadid,$idperiodo){
 		return $folio_actual;
 	}
 
+	/**
+	 * Busca un abono activo idéntico (misma propiedad, monto, forma y fecha de pago) registrado hace
+	 * menos de $segundos. Sirve para evitar duplicados por reintentos desde otro formulario.
+	 * Retorna el abono encontrado (id, folio, created_at) o null si no hay ninguno.
+	 */
+	public function buscar_abono_reciente($idpropiedad,$monto,$idformapago,$fechapago,$segundos = 120){
+
+		$fechapago = substr($fechapago,6,4)."-".substr($fechapago,3,2)."-".substr($fechapago,0,2);
+
+		$query = $this->db->select('id, folio, created_at')
+						  ->from('gc_listado_abonos')
+						  ->where('idcomunidad',$this->session->userdata('comunidadid'))
+						  ->where('idpropiedad',$idpropiedad)
+						  ->where('monto',$monto)
+						  ->where('idformapago',$idformapago)
+						  ->where('fechapago',$fechapago)
+						  ->where('activo',1)
+						  ->where('created_at >=',date("Y-m-d H:i:s",time() - $segundos))
+						  ->order_by('id','desc')
+						  ->limit(1)
+						  ->get();
+
+		return $query->num_rows() > 0 ? $query->row() : null;
+	}
+
+
 	public function add_abono($parametros){
 		
 			$this->db->trans_start();
@@ -695,10 +721,13 @@ public function get_egresos_totales_by_periodo($comunidadid,$idperiodo){
 			/*foreach ($array_envio_comprobante as $cartola_propiedad_id) {
 				$this->generar_mail_abono($this->session->userdata('comunidadid'),$parametros['idpropiedad'],$cartola_propiedad_id);
 			}*/
-			$this->generar_mail_abono($this->session->userdata('comunidadid'),$parametros['idpropiedad'],$listado_abonos_id);
 			$this->generar_contenido_ingreso($parametros['idpropiedad'],$listado_abonos_id,true);
 
 			$this->db->trans_complete();
+
+			// El correo NO se envia aqui: quien llama debe enviarlo (notificar_abono) una vez confirmada la
+			// transaccion, para que un abono que falle y se revierta nunca genere un correo al propietario.
+			return $this->db->trans_status() === FALSE ? FALSE : $listado_abonos_id;
 	}	
 
 
@@ -4511,242 +4540,214 @@ public function generar_contenido_ingreso($idpropiedad,$idingreso,$saldo){
 
 
 
+	/**
+	 * Envia al propietario el correo de un abono. Segun el estado del abono el correo es distinto:
+	 *  - PENDIENTE DE CONFIRMACION: el abono esta registrado pero aun no se concilia en el modulo Banco.
+	 *    No es un comprobante de pago: indica que el pago debe ser verificado.
+	 *  - CONFIRMADO: el abono ya fue conciliado (fecha de conciliacion <= hoy). Es el comprobante de pago.
+	 * No se envia nada si el abono no existe, esta anulado o fue protestado.
+	 * Retorna true si se envio el correo, false si no correspondia enviarlo.
+	 */
 	public function generar_mail_abono($comunidadid,$idpropiedad,$listado_abonos_id){
 
+		$this->load->model('admin');
+		$this->load->model('account');
 
-					//hacer código de mail
-					$this->load->model('admin');
-					$datos_comunidad = $this->admin->datos_comunidad($comunidadid);
-					$datos_propiedad = $this->admin->get_propiedad_by_id($idpropiedad);
+		$datos_comunidad = $this->admin->datos_comunidad($comunidadid);
+		$datos_propiedad = $this->admin->get_propiedad_by_id($idpropiedad);
+		$datos_abono = $this->account->get_listado_abono_by_id($listado_abonos_id);
 
-					$logo = $datos_comunidad->logo == '' || is_null($datos_comunidad->logo) ? 'img/logo4_1_80p_color.png' : 'uploads/logos/'. $this->session->userdata('comunidadid') . '/' . $datos_comunidad->logo;
+		if(!is_object($datos_comunidad) || !is_object($datos_propiedad) || !is_object($datos_abono) || !isset($datos_abono->folio)){
+			return false;
+		}
 
+		// abono anulado o protestado: no se informa nada al propietario
+		if($datos_abono->activo != 1 || $datos_abono->protesto == 1){
+			return false;
+		}
 
+		if($datos_propiedad->mail == '' || $datos_propiedad->suscrito != 1){
+			return false;
+		}
 
-					$this->load->model('account');
+		$array_email = array();
+		foreach ($this->admin->get_propiedad_email_by_id($idpropiedad) as $lista) {
+			array_push($array_email,$lista->email);
+		}
+		if(empty($array_email)){
+			return false;
+		}
 
-					//$datos_abono = $this->account->get_abono_by_id($cartola_propiedad_id);
-					$datos_abono = $this->account->get_listado_abono_by_id($listado_abonos_id);
+		// confirmado = conciliado en el modulo Banco con fecha de hoy o anterior (fecha futura = "Pendiente Cobro")
+		$confirmado = !empty($datos_abono->fechaconciliacion_iso) && substr($datos_abono->fechaconciliacion_iso,0,10) <= date('Y-m-d');
 
-					$existe_abono = isset($datos_abono->fechadeposito) ? true : false;
-					
-					if($existe_abono){
+		$e = function($valor){
+			return htmlspecialchars((string)$valor,ENT_QUOTES,'UTF-8');
+		};
 
+		$url_app = 'https://www.tugastocomun.cl/app/';
+		$folio = trackid($datos_abono->folio);
+		$monto = '$ ' . number_format($datos_abono->monto,0,".",".");
+		$fechadeposito = $datos_abono->fechadeposito != '00/00/0000' ? $datos_abono->fechadeposito : '';
+		$logo_comunidad = $datos_comunidad->logo == '' || is_null($datos_comunidad->logo) ? '' : $url_app . 'uploads/logos/' . $comunidadid . '/' . $datos_comunidad->logo;
 
+		if($confirmado){
+			$asunto = $datos_comunidad->nombre . ' - ' . $datos_propiedad->numero . ' - Comprobante de pago confirmado';
+			$cabecera = 'COMPROBANTE DE PAGO';
+			$etiqueta_folio = 'COMPROBANTE N°';
+			$estado_titulo = 'Pago confirmado';
+			$estado_color = '#00a65a';
+			$estado_fondo = '#e8f6ee';
+			$estado_texto = '#00753f';
+			$estado_mensaje = 'La administraci&oacute;n verific&oacute; su pago en la cartola bancaria y qued&oacute; <b>confirmado</b>. Este correo es su comprobante de pago.';
+			$preheader = 'Su pago fue confirmado. Comprobante N° ' . $folio . ' por ' . $monto . '.';
+		}else{
+			$asunto = $datos_comunidad->nombre . ' - ' . $datos_propiedad->numero . ' - Pago pendiente de confirmación';
+			$cabecera = 'REGISTRO DE PAGO';
+			$etiqueta_folio = 'REGISTRO N°';
+			$estado_titulo = 'Pago pendiente de confirmaci&oacute;n';
+			$estado_color = '#f39c12';
+			$estado_fondo = '#fff8e6';
+			$estado_texto = '#9a5b00';
+			$estado_mensaje = 'Hemos registrado un pago asociado a su propiedad, pero <b>a&uacute;n no est&aacute; confirmado</b>. <b>Este correo no es un comprobante de pago.</b><br /><br />El pago quedar&aacute; confirmado cuando la administraci&oacute;n lo verifique en la cartola bancaria; en ese momento le enviaremos el comprobante definitivo N&deg; <b>' . $folio . '</b>. Si el pago no logra verificarse, el registro podr&iacute;a ser anulado.';
+			$preheader = 'Su pago aún no está confirmado. Este correo no es un comprobante de pago.';
+		}
 
-										$fechadeposito  = $datos_abono->fechadeposito != '00/00/0000' ? $datos_abono->fechadeposito : '';
-										//$nombre_periodo = $datos_abono->mes == '' ? '' : date2string($datos_abono->mes,$datos_abono->anno);
+		// detalle del pago (se omiten las filas sin dato)
+		$filas = array(
+			array('Copropietario',$datos_propiedad->responsable),
+			array('Propiedad',$datos_propiedad->numero),
+			array('Fecha de pago',$datos_abono->fechapago),
+			array('Forma de pago',$datos_abono->forma_pago)
+		);
+		if(!empty($datos_abono->banco)){
+			array_push($filas,array('Banco',$datos_abono->banco));
+		}
+		if($fechadeposito != ''){
+			array_push($filas,array('Fecha de dep&oacute;sito',$fechadeposito));
+		}
+		if($confirmado && !empty($datos_abono->fechaconciliacion)){
+			array_push($filas,array('Fecha de confirmaci&oacute;n',$datos_abono->fechaconciliacion));
+		}
 
-										$firma = $datos_comunidad->firma == '' || is_null($datos_comunidad->firma) ? '&nbsp;' : '<center><img src="http://www.tugastocomun.cl/app/uploads/firmas/'. $this->session->userdata('comunidadid') . '/' . $datos_comunidad->firma . '" width="150px"></center> ';							
+		$html_filas = '';
+		foreach ($filas as $fila) {
+			$html_filas .= '<tr>
+				<td width="40%" valign="top" style="padding:9px 0;border-bottom:1px solid #eceff1;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#78909c;">' . $fila[0] . '</td>
+				<td width="60%" valign="top" style="padding:9px 0;border-bottom:1px solid #eceff1;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:bold;color:#153643;">' . $e($fila[1]) . '</td>
+			</tr>';
+		}
 
-										$this->load->library('email');
+		$html_logo_comunidad = $logo_comunidad == '' ? '' : '<img src="' . $logo_comunidad . '" alt="" style="display:block;border:0;max-height:48px;width:auto;margin:0 0 8px;" /><br />';
 
-										$messageBody = '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-					<!-- saved from url=(0072)http://tutsplus.github.io/a-simple-responsive-html-email/HTML/index.html -->
-					<html xmlns="http://www.w3.org/1999/xhtml">
-					<head>
-					<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-					  <title>A Simple Responsive HTML Email</title>
+		// la firma sólo acompaña al comprobante confirmado
+		$html_firma = '';
+		if($confirmado){
+			$imagen_firma = $datos_comunidad->firma == '' || is_null($datos_comunidad->firma) ? '&nbsp;' : '<img src="' . $url_app . 'uploads/firmas/' . $comunidadid . '/' . $datos_comunidad->firma . '" width="150" alt="" style="display:block;border:0;margin:0 auto;" />';
+			$html_firma = '<tr><td align="right" style="padding:26px 30px 0;">
+				<table border="0" cellpadding="0" cellspacing="0" width="190"><tr>
+					<td align="center" style="border-bottom:1px solid #153643;padding:0 0 4px;">' . $imagen_firma . '</td>
+				</tr><tr>
+					<td align="center" style="padding:5px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:1px;color:#153643;"><b>FIRMA ADMINISTRADOR</b></td>
+				</tr></table>
+			</td></tr>';
+		}
 
-					</head>
-					<body yahoo="" bgcolor="#f6f8f1">
-					<table border="1" cellpadding="0" cellspacing="0" height="100%" width="100%" id="bodyTable">
-					    <tr>
-					        <td align="center" valign="top">
-					            <table border="0" cellpadding="10" cellspacing="0" width="100%" id="emailContainer">
-					                <tr>
-					                    <td align="center" valign="top">
-					                        <table border="0" cellpadding="0" cellspacing="0" width="100%" id="emailHeader">
-					                            <tr>
-					                                <td width="20%" align="center" valign="top" style="font-size: 8px;text-align:left;vertical-align:text-top">
-													    <p><b>Condominio ' . $datos_comunidad->nombre.'</b></p>
-													    <p><b>'.$datos_comunidad->direccion.'</b></p>
-													    <p><b>'.$datos_comunidad->comuna.'</b></p>
-													    <p><b>RUT:'.number_format($datos_comunidad->rut,0,".",".") . '-' .$datos_comunidad->dv.'</b></p>
-					                                </td>
-					                                <td width="60%" align="center" valign="middle">
-					                                    <img class="fix" src="http://www.tugastocomun.cl/app/' . $logo . '" border="0" alt="" style="height: auto;" />
-					                                </td>
-					                                <td width="20%" align="center" valign="top" style="font-size: 10px;vertical-align:middle">
-					                                    <b>Comprobante N°<br>' . trackid($datos_abono->folio) . '</b>
-					                                </td>
-					                            </tr>
-					                        </table>
-					                    </td>
-					                </tr>
-					                <tr>
-					                    <td align="center" valign="top">
-					                        <table border="1" cellpadding="0" cellspacing="0" width="100%" id="emailBody">
-					                            <tr>
-					                                <td align="center" valign="top">
-					                                    <h3>COMPROBANTE DE PAGO</h3>
-					                                </td>
-					                            </tr>
-					                        </table>
-					                    </td>
-					                </tr>                
-					                <tr>
-					                    <td align="center" valign="top">
-					                        <table border="0" cellpadding="5" cellspacing="0" width="100%" id="emailBody">
-					                            <tr>
-					                                <td width="20%" style="text-align:left;" valign="top">
-					                                    <b>Copropietario:</b>
-					                                </td>
-					                                <td width="30%" style="text-align:left;" valign="top">
-					                                    ' . $datos_propiedad->responsable . '
-					                                </td>                                
-					                                <td width="20%" style="text-align:left;" valign="top">
-					                                    <b>Fecha de Pago:</b>
-					                                </td>
-					                                <td width="30%" style="text-align:left;" valign="top">
-					                                    ' . $datos_abono->fechapago . '
-					                                </td>                                                                
-					                            </tr>
-					                            <tr>
-					                                <td width="20%" style="text-align:left;" valign="top">
-					                                    <b>Número Propiedad:</b>
-					                                </td>
-					                                <td width="30%" style="text-align:left;" valign="top">
-					                                    ' . $datos_propiedad->numero .'
-					                                </td>                                
-					                                <td width="20%" style="text-align:left;" valign="top">
-					                                   &nbsp;
-					                                </td>
-					                                <td width="30%" style="text-align:left;" valign="top">
-					                                    &nbsp;
-					                                </td>                                                                
-					                            </tr>                            
-					                        </table>
-					                    </td>
-					                </tr>
-					                <tr>
-					                    <td align="center" valign="top">
-					                        <table border="0" cellpadding="5" cellspacing="0" width="100%" id="emailFooter">
-					                        	<tr>
-						                        	<td width="70%">
-						                        		<table border="0" cellpadding="5" cellspacing="0" width="100%" id="emailFooter">
-								 							<tr>
-								                                <td width="20%" style="text-align:left;border-top:2pt solid black;border-left:2pt solid black;" valign="top">
-								                                    <b>Forma de Pago:</b>
-								                                </td>
-								                                <td width="30%" style="text-align:left;border-top:2pt solid black;border-left:2pt solid black;border-right:2pt solid black;" valign="top">
-								                                    ' . $datos_abono->forma_pago . '
-								                                </td>                                
-								                            </tr>
-								                            <tr>
-								                                <td width="20%" style="text-align:left;border-top:2pt solid black;border-left:2pt solid black;" valign="top">
-								                                    <b>Banco:</b>
-								                                </td>
-								                                <td width="30%" style="text-align:left;border-top:2pt solid black;border-left:2pt solid black;border-right:2pt solid black;" valign="top">
-								                                     ' . $datos_abono->banco . '
-								                                </td>                                
-								                            </tr>
-								                            <tr>
-								                                <td width="20%" style="text-align:left;border-top:2pt solid black;border-left:2pt solid black;" valign="top">
-								                                    <b>Fecha Depósito:</b>
-								                                </td>
-								                                <td width="30%" style="text-align:left;border-top:2pt solid black;border-left:2pt solid black;border-right:2pt solid black;" valign="top">
-								                                    ' . $fechadeposito . '
-								                                </td>                                
-								                                <td width="10%" style="text-align:left;" valign="top">
-								                                    &nbsp;
-								                                </td>
-					                            
-								                            </tr>
-								                            <tr>
-								                                <td width="20%" style="text-align:left;border-top:2pt solid black;border-bottom:2pt solid black;border-left:2pt solid black;" valign="top">
-								                                    <b>Monto:</b>
-								                                </td>
-								                                <td width="30%" style="text-align:left;border-top:2pt solid black;border-bottom:2pt solid black;border-left:2pt solid black;border-right:2pt solid black;" valign="top">
-								                                    $' . number_format($datos_abono->monto,0,".",".") . '
-								                                </td>                                
-								                            </tr>  
+		$messageBody = '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="es">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>' . $e($asunto) . '</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f6f8f1;">
+<div style="display:none;max-height:0;overflow:hidden;font-size:1px;line-height:1px;color:#f6f8f1;opacity:0;">' . $e($preheader) . '</div>
+<table width="100%" bgcolor="#f6f8f1" border="0" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 10px;">
+	<table width="600" bgcolor="#ffffff" border="0" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;">
+		<tr>
+			<td bgcolor="#605ca8" align="center" style="padding:26px 30px 6px;">
+				<img src="' . $url_app . 'img/logo4_1.png" width="220" height="65" alt="Tu Gasto Común" style="display:block;border:0;height:auto;" />
+			</td>
+		</tr>
+		<tr>
+			<td bgcolor="#605ca8" align="center" style="padding:4px 30px 24px;font-family:Arial,Helvetica,sans-serif;font-size:13px;letter-spacing:4px;color:#ffffff;">' . $cabecera . '</td>
+		</tr>
+		<tr>
+			<td style="padding:24px 30px 0;">
+				<table width="100%" border="0" cellpadding="0" cellspacing="0"><tr>
+					<td bgcolor="' . $estado_fondo . '" style="border-left:5px solid ' . $estado_color . ';padding:16px 18px;font-family:Arial,Helvetica,sans-serif;">
+						<div style="font-size:19px;font-weight:bold;color:' . $estado_texto . ';">' . $estado_titulo . '</div>
+						<div style="font-size:14px;line-height:21px;color:#153643;padding-top:8px;">' . $estado_mensaje . '</div>
+					</td>
+				</tr></table>
+			</td>
+		</tr>
+		<tr>
+			<td style="padding:22px 30px 0;">
+				<table width="100%" border="0" cellpadding="0" cellspacing="0"><tr>
+					<td valign="top" style="font-family:Arial,Helvetica,sans-serif;">
+						' . $html_logo_comunidad . '
+						<div style="font-size:16px;font-weight:bold;color:#153643;">Comunidad ' . $e($datos_comunidad->nombre) . '</div>
+						<div style="font-size:12px;line-height:18px;color:#78909c;">' . $e($datos_comunidad->direccion) . ($datos_comunidad->comuna != '' ? ', ' . $e($datos_comunidad->comuna) : '') . '<br />RUT: ' . number_format($datos_comunidad->rut,0,".",".") . '-' . $e($datos_comunidad->dv) . '</div>
+					</td>
+					<td valign="top" align="right" style="font-family:Arial,Helvetica,sans-serif;">
+						<div style="font-size:11px;letter-spacing:1px;color:#78909c;">' . $etiqueta_folio . '</div>
+						<div style="font-size:22px;font-weight:bold;color:#605ca8;">' . $folio . '</div>
+					</td>
+				</tr></table>
+			</td>
+		</tr>
+		<tr>
+			<td style="padding:16px 30px 0;">
+				<table width="100%" border="0" cellpadding="0" cellspacing="0">' . $html_filas . '</table>
+			</td>
+		</tr>
+		<tr>
+			<td style="padding:20px 30px 0;">
+				<table width="100%" border="0" cellpadding="0" cellspacing="0"><tr>
+					<td align="center" bgcolor="#f4f3fb" style="padding:16px;font-family:Arial,Helvetica,sans-serif;">
+						<div style="font-size:12px;letter-spacing:1px;color:#78909c;">MONTO DEL PAGO</div>
+						<div style="font-size:30px;font-weight:bold;color:#605ca8;padding-top:4px;">' . $monto . '</div>
+					</td>
+				</tr></table>
+			</td>
+		</tr>
+		' . $html_firma . '
+		<tr>
+			<td style="padding:28px 0 0;">
+				<table width="100%" border="0" cellpadding="0" cellspacing="0"><tr>
+					<td bgcolor="#44525f" align="center" style="padding:18px 30px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#ffffff;">
+						Mensaje autom&aacute;tico de Tu Gasto Com&uacute;n, por favor no responda este correo.<br />
+						&copy; ' . date('Y') . ' Tu Gasto Com&uacute;n &middot; www.tugastocomun.cl
+					</td>
+				</tr></table>
+			</td>
+		</tr>
+	</table>
+</td></tr></table>
+</body>
+</html>';
 
-						                        		</table>
-						                        	</td>
-						                        	<td width="30%">
-						                        		<table border="0" cellpadding="5" cellspacing="0" width="100%" id="emailFooter">
-															<tr>
-								                                <td width="50%" colspan="2" style="text-align:left;" valign="top">
-								                                    &nbsp;
-								                                </td>
-								                            </tr>
-								                            <tr>
-								                                <td width="50%" colspan="2"  style="text-align:left;" valign="top">
-								                                    &nbsp;
-								                                </td>
-								                            </tr>
-								                            <tr>
-								                                <td width="40%" style="border-bottom:1pt solid black;text-align:left;" valign="top">
-								                                    ' . $firma . '
-								                                </td>                                
-								                            </tr>
-								                            <tr>
-								                                <td width="40%" style="text-align:center;font-size: 10px;" valign="top">
-								                                    <b>FIRMA ADMINISTRADOR</b>
-								                                </td>   
-								                            </tr> 
-						                        		</table>
-						                        	</td>
-					                        	</tr>
+		$this->admin->envia_mail('robot@tugastocomun.cl',$array_email,$asunto,$messageBody,'html');
 
-
-
-
-					                                                       
-					                        </table>
-					                    </td>
-					                </tr>
-					            </table>
-					        </td>
-					    </tr>
-					</table>
-					</body>
-					</html>';
-					//echo $messageBody; exit;
-									if($datos_propiedad->mail != '' and $datos_propiedad->suscrito == 1){
-										//$this->admin->envia_mail('robot@tugastocomun.cl','rodrigog.84@gmail.com','Comprobante de Pago',$messageBody,'html');
-
-									$lista_email = $this->admin->get_propiedad_email_by_id($idpropiedad);
-									$array_email = array();
-									foreach ($lista_email as $lista) {
-										array_push($array_email,$lista->email);
-									}
-									  //$this->admin->envia_mail('robot@tugastocomun.cl',$datos_propiedad->mail,'Comprobante de Pago',$messageBody,'html');
-									//$this->admin->envia_mail('robot@tugastocomun.cl',$array_email,'Comprobante de Pago',$messageBody,'html');
-									$this->admin->envia_mail('robot@tugastocomun.cl',$array_email,'Comprobante de Pago',$messageBody,'html');
-									}
-
-
-
-
-
-
-
-					}
-
-					
-                  /*$this->email->set_mailtype("html");
-                  $this->email->from('robot@tugastocomun.cl', 'Tu Gasto Común');
-                  $this->email->to($datos_propiedad->mail);
-				  $this->email->bcc(array('rgonzalez@aurbana.cl','adolfo@aurbana.cl')); 
- 				  //$this->email->bcc('adolfo@aurbana.cl');                   
-                  //$this->email->bcc('rodrigog.84@gmail.com'); 
-                  $this->email->subject('Comprobante de Pago');
-                  $this->email->message($messageBody);
-                  try {
-                    $this->email->send();
-                  } catch (Exception $e) {
-                    echo $e->getMessage() . '<br />';
-                    echo $e->getCode() . '<br />';
-                    echo $e->getFile() . '<br />';
-                    echo $e->getTraceAsString() . '<br />';
-                    echo "no";
-                  } */
-
+		return true;
 	}
 
 
+	/**
+	 * Envia el correo de un abono sin interrumpir el flujo de quien llama: un error al enviar
+	 * el correo nunca debe deshacer ni mostrar error sobre un abono que ya quedo registrado.
+	 * Debe invocarse una vez confirmada la transaccion que registro/concilio el abono.
+	 */
+	public function notificar_abono($comunidadid,$idpropiedad,$listado_abonos_id){
+
+		try {
+			return $this->generar_mail_abono($comunidadid,$idpropiedad,$listado_abonos_id);
+		} catch (\Throwable $e) {
+			log_message('error','No se pudo enviar correo de abono ' . $listado_abonos_id . ': ' . $e->getMessage());
+			return false;
+		}
+	}
 
 
 	public function generar_mail_multa($comunidadid,$idpropiedad,$idcuenta){

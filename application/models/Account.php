@@ -1675,6 +1675,7 @@ public function get_activo_fijo_impago_by_id($idcuenta = null){
 		                  ->order_by('p.nombre asc');
 		$cuentas_data = is_null($idcuenta) ? $cuentas_data : $cuentas_data->where('c.id',$idcuenta);  		                                    
 		$query = $this->db->get();
+		//echo $this->db->last_query(); exit;
 		return is_null($idcuenta) ? $query->result() : $query->row();
 		//return $query->result();
 		//return json_encode($query->result());
@@ -1696,6 +1697,7 @@ public function get_activo_fijo_impago_by_id($idcuenta = null){
 		                  ->order_by('p.nombre asc');
 		$ingresos_data = is_null($idingreso) ? $ingresos_data : $ingresos_data->where('i.id',$idingreso);  		                                    
 		$query = $this->db->get();
+		//echo $this->db->last_query(); exit;
 		return is_null($idingreso) ? $query->result() : $query->row();
 
 	}		
@@ -2377,10 +2379,10 @@ public function get_activo_fijo_impago_by_id($idcuenta = null){
 						  and 			c.activo = 1 ' . $sql_fec_desde . ' ' . $sql_fec_hasta . ' ' . $sql_mes . ' ' . $sql_anno . ' ' . $sql_eliminados . '
 						  order by 		c.created_at desc, c.id desc ' . $sql_limit);
 
-	
+		//echo $this->db->last_query(); exit;
 
 		return $queryQuestion->result();
-						 
+						 	
 
 		/*$cartola_data = $this->db->select('date_format(c.created_at,"%d/%m/%Y") as fecha , c.glosa, c.id, c.monto, c.saldo ')
 						  ->from('gc_cartola_fondo_reserva c')
@@ -2499,6 +2501,7 @@ public function get_activo_fijo_impago_by_id($idcuenta = null){
 		$cartola_data = is_null($idmovimiento) ? $cartola_data : $cartola_data->where('l.id',$idmovimiento);
 
 		$query = $this->db->get();
+		//echo $this->db->last_query(); exit;
 		return is_null($idmovimiento) ? $query->result() : $query->row();	
 	}
 
@@ -2594,7 +2597,7 @@ public function get_activo_fijo_impago_by_id($idcuenta = null){
 
 	public function get_listado_abono_by_id($idlistadoabono = null){
 
-		$cartola_data = $this->db->select('la.id, la.folio, p.numero, la.monto, date_format(la.fechapago,"%d/%m/%Y") as fechapago, la.idformapago, fp.nombre as forma_pago, b.nombre as banco, la.cheque, la.ruttitular, la.dvtitular, la.nombrearchivo, la.idpropiedad, date_format(la.fechadeposito,"%d/%m/%Y") as fechadeposito, ')
+		$cartola_data = $this->db->select('la.id, la.folio, p.numero, la.monto, date_format(la.fechapago,"%d/%m/%Y") as fechapago, la.idformapago, fp.nombre as forma_pago, b.nombre as banco, la.cheque, la.ruttitular, la.dvtitular, la.nombrearchivo, la.idpropiedad, date_format(la.fechadeposito,"%d/%m/%Y") as fechadeposito, la.fechaconciliacion as fechaconciliacion_iso, date_format(la.fechaconciliacion,"%d/%m/%Y") as fechaconciliacion, la.activo, la.protesto')
 						  ->from('gc_listado_abonos la')
 						  ->join('gc_propiedad p','la.idpropiedad = p.id')
 						  ->join('gc_forma_pago fp','la.idformapago = fp.id','left')

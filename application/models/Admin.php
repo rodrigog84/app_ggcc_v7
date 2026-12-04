@@ -1453,7 +1453,9 @@ public function get_fondo_by_id($fondoid)
             ->order_by('pe.fecha_vencimiento desc');
         $comunidades_data = is_null($idperiodo) ? $periodo_data : $periodo_data->where('pe.idperiodo', $idperiodo);
         $query = $this->db->get();
+       // echo $this->db->last_query(); exit;
         $datos = is_null($idperiodo) ? $query->result() : $query->row();
+
         return $datos;
     }
 
@@ -1738,8 +1740,16 @@ public function add_payprop($array_datos)
             'aceptacionpago' => date('Y-m-d H:i:s')
         );
 
+        // Se acepta el pago sólo si aún no estaba aceptado (idempotente): evita abonos duplicados cuando
+        // Transbank reintenta, o el usuario recarga / vuelve a la página de retorno.
         $this->db->where('tokentranskbank', $token);
+        $this->db->where("(aceptacionpago is null or aceptacionpago < '2000-01-01')", null, false);
         $this->db->update('gc_log_trans_abonos', $data_comunidad);
+
+        if ($this->db->affected_rows() < 1) {
+            $this->db->trans_complete();
+            return 0; // pago ya procesado anteriormente (o token inexistente): no se vuelve a abonar
+        }
 
 
         $this->db->select('montopago, idpropiedad, periodo, pagototal')
@@ -1778,11 +1788,15 @@ public function add_payprop($array_datos)
 
 
         $this->load->model('payment');
-        $this->payment->add_abono($parametros);
+        $listado_abonos_id = $this->payment->add_abono($parametros);
 
 
         $this->db->trans_complete();
 
+        // correo "pago pendiente de confirmación", sólo cuando el abono ya quedó confirmado en la base de datos
+        if ($listado_abonos_id && $this->db->trans_status() !== FALSE) {
+            $this->payment->notificar_abono($this->session->userdata('comunidadid'), $idpropiedad, $listado_abonos_id);
+        }
 
         return 1;
     }
@@ -1873,8 +1887,16 @@ public function accept_payprop($token = null,$tokentgc = null)
                 'aceptacionpago' => date('Y-m-d H:i:s')
             );
 
+            // Se acepta el pago sólo si aún no estaba aceptado (idempotente): evita abonos duplicados cuando
+            // el usuario recarga / vuelve a la página de retorno de Payku o la confirmación se reintenta.
             $this->db->where('tokentranskbank', $token);
+            $this->db->where("(aceptacionpago is null or aceptacionpago < '2000-01-01')", null, false);
             $this->db->update('gc_log_pagos_prop', $data_comunidad);
+
+            if ($this->db->affected_rows() < 1) {
+                $this->db->trans_complete();
+                return 0; // pago ya procesado anteriormente (o token inexistente): no se vuelve a abonar
+            }
 
             $this->db->select('gp.pagototal, gp.idpropiedad, gp.idperiodo, gp.deudatotal, gp.montopago')
                               ->from('gc_log_pagos_prop as gp')
@@ -1895,7 +1917,13 @@ public function accept_payprop($token = null,$tokentgc = null)
             );
 
             $this->db->where('tokentgc', $tokentgc);
+            $this->db->where("(aceptacionpago is null or aceptacionpago < '2000-01-01')", null, false);
             $this->db->update('gc_log_pagos_prop', $data_comunidad);
+
+            if ($this->db->affected_rows() < 1) {
+                $this->db->trans_complete();
+                return 0; // pago ya procesado anteriormente (o token inexistente): no se vuelve a abonar
+            }
 
             $this->db->select('gp.pagototal, gp.idpropiedad, gp.idperiodo, gp.deudatotal, gp.montopago')
                               ->from('gc_log_pagos_prop as gp')
@@ -1933,11 +1961,16 @@ public function accept_payprop($token = null,$tokentgc = null)
         
 
         $this->load->model('payment');
-        $this->payment->add_abono($parametros);
+        $listado_abonos_id = $this->payment->add_abono($parametros);
 
 
 
         $this->db->trans_complete();
+
+        // correo "pago pendiente de confirmación", sólo cuando el abono ya quedó confirmado en la base de datos
+        if ($listado_abonos_id && $this->db->trans_status() !== FALSE) {
+            $this->payment->notificar_abono($this->session->userdata('comunidadid'), $idpropiedad, $listado_abonos_id);
+        }
 
         return 1;
     }
@@ -3381,6 +3414,25 @@ public function accept_payprop($token = null,$tokentgc = null)
         );
 
         $sql_fec_conciliacion = is_null($fecha_conciliacion) ? " = null" : " = '" . $fecha_conciliacion . "'";
+
+        // Abono: se envía el comprobante de pago CONFIRMADO sólo cuando la conciliación pasa de "no confirmado"
+        // (sin conciliar, o con fecha futura = "Pendiente Cobro") a "confirmado" (fecha de hoy o anterior).
+        $abono_a_confirmar = null;
+        if (isset($array_conciliacion['tipo_movimiento']) && $array_conciliacion['tipo_movimiento'] == 'a' && !is_null($fecha_conciliacion) && $fecha_conciliacion <= date("Y-m-d")) {
+            $abono_previo = $this->db->select('id, idpropiedad, fechaconciliacion, activo, protesto, idprotesto')
+                ->from('gc_listado_abonos')
+                ->where('id', $array_conciliacion['movimiento'])
+                ->where('idcomunidad', $this->session->userdata('comunidadid'))
+                ->get()
+                ->row();
+            if (is_object($abono_previo) && $abono_previo->activo == 1 && $abono_previo->protesto != 1 && is_null($abono_previo->idprotesto)) {
+                $ya_confirmado = !is_null($abono_previo->fechaconciliacion) && substr($abono_previo->fechaconciliacion, 0, 10) <= date("Y-m-d");
+                if (!$ya_confirmado) {
+                    $abono_a_confirmar = $abono_previo;
+                }
+            }
+        }
+
         if ($array_conciliacion['tipo_movimiento'] == 'p') {
 
             $this->db->query("update gc_listado_pagos l
@@ -3396,6 +3448,12 @@ public function accept_payprop($token = null,$tokentgc = null)
 										 set l.fechaconciliacion " . $sql_fec_conciliacion . ",
 										 	 cc.fechaconciliacion " . $sql_fec_conciliacion . "
 										 where l.id = " . $array_conciliacion['movimiento'] . " and cc.idcomunidad = " . $this->session->userdata('comunidadid'));
+
+            // comprobante de pago confirmado al propietario (sólo si la conciliación se guardó)
+            if (!is_null($abono_a_confirmar) && $this->db->affected_rows() > 0) {
+                $this->load->model('payment');
+                $this->payment->notificar_abono($this->session->userdata('comunidadid'), $abono_a_confirmar->idpropiedad, $abono_a_confirmar->id);
+            }
         } else {
 
             $this->db->where('id', $array_conciliacion['movimiento']);
@@ -4127,6 +4185,7 @@ public function accept_payprop($token = null,$tokentgc = null)
 
 public function envia_mail($from, $toList, $subject, $content, $type, $alias = "Tu Gasto Común", $attachments = null)
     {
+        $this->load->model('remuneracion');
         $parametros_generales = $this->remuneracion->get_parametros_generales();
 
        // $parametros_generales->envio_mail;

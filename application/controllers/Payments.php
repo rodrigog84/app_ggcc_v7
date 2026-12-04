@@ -55,6 +55,14 @@ class Payments extends CI_Controller {
 				$vars['message'] = "Error al realizar abono.  No indica propiedad";
 				$vars['classmessage'] = 'danger';
 				$vars['icon'] = 'fa-ban';
+			}elseif($resultid == 5){
+				$vars['message'] = "Este formulario ya fue enviado o expiró, por lo que no se registró un nuevo abono. Revise el listado de abonos antes de volver a intentarlo";
+				$vars['classmessage'] = 'warning';
+				$vars['icon'] = 'fa-warning';
+			}elseif($resultid == 6){
+				$vars['message'] = "No se registró el abono: hace menos de 2 minutos ya se registró uno idéntico (misma propiedad, monto, forma y fecha de pago), comprobante N° " . $this->session->flashdata('abonar_ggcc_folio') . ". Si realmente corresponde a otro pago, espere 2 minutos e inténtelo nuevamente";
+				$vars['classmessage'] = 'warning';
+				$vars['icon'] = 'fa-warning';
 			}
 
 
@@ -132,6 +140,7 @@ class Payments extends CI_Controller {
 			$vars['datosperiodo'] = $datosperiodo;
 			$vars['formas_pago'] = $formas_pago;
 			$vars['bancos'] = $bancos;
+			$vars['form_token'] = $this->_nuevo_token_abono(); // token de un solo uso: evita registrar dos veces el mismo envío
 
 
 
@@ -167,6 +176,42 @@ class Payments extends CI_Controller {
 
 
 
+	/**
+	 * Genera un token de un solo uso para el formulario de abono y lo guarda en sesión.
+	 * Se conservan los 10 más recientes (por si el usuario abre varios formularios a la vez).
+	 */
+	private function _nuevo_token_abono()
+	{
+		$tokens = $this->session->userdata('abono_tokens');
+		$tokens = is_array($tokens) ? $tokens : array();
+
+		$token = bin2hex(random_bytes(16));
+		$tokens[$token] = time();
+
+		arsort($tokens);
+		$tokens = array_slice($tokens,0,10,true);
+
+		$this->session->set_userdata('abono_tokens',$tokens);
+		return $token;
+	}
+
+	/**
+	 * Valida y consume el token del formulario de abono. Retorna false si no existe o ya fue usado.
+	 */
+	private function _consumir_token_abono($token)
+	{
+		$tokens = $this->session->userdata('abono_tokens');
+
+		if(!is_array($tokens) || !is_string($token) || $token == '' || !isset($tokens[$token])){
+			return false;
+		}
+
+		unset($tokens[$token]);
+		$this->session->set_userdata('abono_tokens',$tokens);
+		return true;
+	}
+
+
 	public function submit_abono()
 	{
 
@@ -177,6 +222,23 @@ class Payments extends CI_Controller {
 				$this->session->set_flashdata('abonar_ggcc_result',3);
 				redirect('payments/abonar_ggcc');	
 			}
+
+			// el formulario sólo se puede enviar una vez: un doble clic, reenvío o recarga no duplica el abono
+			if(!$this->_consumir_token_abono($this->input->post('form_token'))){
+				$this->session->set_flashdata('abonar_ggcc_result',5);
+				redirect('payments/abonar_ggcc');
+			}
+
+			// reintento desde otro formulario: si hace menos de 2 minutos se registró un abono idéntico, no se repite
+			$monto_abono = $this->input->post('pagototal') == 'on' ? $this->input->post('deudatotal') : str_replace(".","",$this->input->post("monto"));
+			$this->load->model('payment');
+			$abono_reciente = $this->payment->buscar_abono_reciente($this->input->post("idpropiedad"),$monto_abono,$this->input->post("formas_pago"),$this->input->post("fechapago"),120);
+			if(!is_null($abono_reciente)){
+				$this->session->set_flashdata('abonar_ggcc_result',6);
+				$this->session->set_flashdata('abonar_ggcc_folio',trackid($abono_reciente->folio));
+				redirect('payments/abonar_ggcc');
+			}
+
 	        $config['upload_path'] = "./uploads/abonos/".$this->input->post("idpropiedad")."/"	;
 
 			if(!file_exists($config['upload_path'])){
@@ -214,10 +276,15 @@ class Payments extends CI_Controller {
 
 
        		$this->load->model('payment');
-			$this->payment->add_abono($parametros);
+			$listado_abonos_id = $this->payment->add_abono($parametros);
 
+			if(!$listado_abonos_id){
+				$this->session->set_flashdata('abonar_ggcc_result',3);
+				redirect('payments/abonar_ggcc');
+			}
 
-
+			// correo "pago pendiente de confirmación", una vez que el abono quedó confirmado en la base de datos
+			$this->payment->notificar_abono($this->session->userdata('comunidadid'),$parametros['idpropiedad'],$listado_abonos_id);
 
 			$this->session->set_flashdata('abonar_ggcc_result',1);
 			redirect('payments/abonar_ggcc');				

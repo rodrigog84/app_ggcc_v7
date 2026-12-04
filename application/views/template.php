@@ -331,7 +331,7 @@
                         <?php if ($show_menu) { ?>
                             <?php $angle_left = $menu->menuleaf == 0 ? "fa-angle-left" : ""; ?>
                             <li class="treeview">
-                                <a href="<?php echo base_url() . $menuhref; ?>">
+                                <a href="<?php echo $menuhref == '#' ? '#' : base_url() . $menuhref; ?>">
                                     <i class="fa <?php echo $menu->menuimg; ?>"></i>
                                     <span><?php echo $menu->menuname; ?></span>
                                     <i class="fa <?php echo $angle_left; ?> pull-right"></i>

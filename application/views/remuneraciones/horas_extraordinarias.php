@@ -437,10 +437,10 @@ $(".horas100").on('input',function(event){
 
 
 
-$(document).ready(function(){
- $('.miles_decimales').mask('#.##0,00', {reverse: true})        
-
-});
+// NOTA: aquí existía $('.miles_decimales').mask(...), pero esta pantalla no carga el plugin jquery.mask.
+// Eso generaba un error JS dentro de $(document).ready que impedía que AdminLTE activara el menú lateral
+// (los menús con submenú navegaban a la raíz y terminaban en el dashboard). Se elimina sin cambiar el
+// comportamiento actual de los campos, que nunca estuvieron enmascarados.
 
   $('.numeros').keypress(function(event){
     if ((event.keyCode < 48 || event.keyCode > 57) && event.keyCode != 46){

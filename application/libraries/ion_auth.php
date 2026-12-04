@@ -466,6 +466,9 @@ public function envia_mail($from, $toList, $subject, $content, $type, $alias = "
 			delete_cookie($this->config->item('remember_cookie_name', 'ion_auth'));
 		}
 
+		// la comunidad recordada deja de valer al cerrar sesión
+		delete_cookie('tgc_com');
+
 		// Destroy the session
 		$this->session->sess_destroy();
 
@@ -606,5 +609,59 @@ public function envia_mail($from, $toList, $subject, $content, $type, $alias = "
             }
         }
         return $allowed;
+    }
+
+    /**
+     * Recuerda en una cookie la comunidad con la que trabaja un administrador (nivel 1).
+     * Sirve para recuperarla si la sesión del servidor se pierde y el usuario es reingresado
+     * automáticamente por la cookie "recordarme" (queda logueado pero sin comunidad).
+     */
+    public function recordar_comunidad($comunidadid)
+    {
+        $this->load->helper('cookie');
+        set_cookie(array(
+            'name'     => 'tgc_com',
+            'value'    => (int)$comunidadid,
+            'expire'   => 60 * 60 * 24 * 30,
+            'httponly' => TRUE
+        ));
+    }
+
+    public function olvidar_comunidad()
+    {
+        $this->load->helper('cookie');
+        delete_cookie('tgc_com');
+    }
+
+    /**
+     * Si la sesión quedó sin comunidad pero el usuario es administrador y la cookie indica
+     * una comunidad que le pertenece, la vuelve a dejar en sesión (en lugar de mandarlo al inicio).
+     * Retorna TRUE si pudo restaurarla.
+     */
+    public function restaurar_comunidad()
+    {
+        if ($this->session->userdata('level') != 1) {
+            return FALSE;
+        }
+
+        $this->load->helper('cookie');
+        $comunidadid = (int)get_cookie('tgc_com');
+        if ($comunidadid <= 0) {
+            log_message('error', 'TGC sesion: usuario ' . $this->session->userdata('user_id') . ' sin comunidad en sesion ni cookie, se envia al inicio desde ' . $this->uri->uri_string());
+            return FALSE;
+        }
+
+        // Se valida contra la BD que la comunidad pertenezca realmente al usuario
+        $this->load->model('admin');
+        $comunidad = $this->admin->comunidades_asignadas($this->session->userdata('user_id'), 1, $comunidadid);
+        if (is_object($comunidad) && isset($comunidad->id)) {
+            $this->session->set_userdata('comunidadid', $comunidad->id);
+            $this->session->set_userdata('comunidadnombre', $comunidad->nombre);
+            $this->session->set_userdata('diasvencsuscripcion', $comunidad->vencsuscripcion);
+            log_message('error', 'TGC sesion: comunidad ' . $comunidad->id . ' restaurada para usuario ' . $this->session->userdata('user_id') . ' en ' . $this->uri->uri_string());
+            return TRUE;
+        }
+
+        return FALSE;
     }
 }

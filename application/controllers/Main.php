@@ -24,7 +24,7 @@ class Main extends CI_Controller
                 }
 
 
-                if ($this->router->fetch_class() . "/" . $this->router->fetch_method() != "main/dashboard" && !$this->session->userdata('comunidadid') && ($this->session->userdata('level') == 1 || $this->session->userdata('level') == 3)) {
+                if ($this->router->fetch_class() . "/" . $this->router->fetch_method() != "main/dashboard" && !$this->session->userdata('comunidadid') && ($this->session->userdata('level') == 1 || $this->session->userdata('level') == 3) && !$this->ion_auth->restaurar_comunidad()) {
                     redirect('main/dashboard');
                 }
             }
@@ -199,6 +199,7 @@ class Main extends CI_Controller
                 $this->session->set_userdata('comunidadid', $comunidades_asignadas->id);
                 $this->session->set_userdata('comunidadnombre', $comunidades_asignadas->nombre);
                 $this->session->set_userdata('diasvencsuscripcion', $comunidades_asignadas->vencsuscripcion);
+                $this->ion_auth->recordar_comunidad($comunidades_asignadas->id);
 
                 /****** GRAFICO CONSOLIDADO **********/
                 $this->load->model('report');
@@ -543,6 +544,7 @@ class Main extends CI_Controller
         $this->session->unset_userdata('propiedadid');
         $this->session->unset_userdata('comunidadnumero');
         $this->session->unset_userdata('preloader');
+        $this->ion_auth->olvidar_comunidad(); // cambio explícito: no se debe restaurar la comunidad anterior
         redirect('main/dashboard');
     }
 }

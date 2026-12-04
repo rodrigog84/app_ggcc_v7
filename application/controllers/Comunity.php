@@ -16,7 +16,7 @@ class Comunity extends CI_Controller
             if (!$this->session->userdata('menu_list')) {
                 $this->session->set_userdata('menu_list', json_decode($this->ion_auth_model->get_menu($this->session->userdata('user_id'))));
             }
-            if ($this->router->fetch_class() . "/" . $this->router->fetch_method() != "main/dashboard" && !$this->session->userdata('comunidadid') && ($this->session->userdata('level') == 1 || $this->session->userdata('level') == 3)) {
+            if ($this->router->fetch_class() . "/" . $this->router->fetch_method() != "main/dashboard" && !$this->session->userdata('comunidadid') && ($this->session->userdata('level') == 1 || $this->session->userdata('level') == 3) && !$this->ion_auth->restaurar_comunidad()) {
                 redirect('main/dashboard');
             }
         }

@@ -1,149 +1,193 @@
+<?php
+// Formulario "Abonar deuda" de una propiedad. Mismos campos (nombres e ids), validaciones y lógica; solo cambia el diseño.
+get_instance()->load->view('payment/_ggcc_estilos');
+$e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); };
+$con_deuda = $datosdeuda->saldo_publicado > 0;
+$num_periodos = count($datosperiodo);
+?>
         <!-- Main content -->
         <section class="content" >
 
-          <div class="row">
-            
-            <div class="col-md-12">
-
-              <div class="box box-primary">
-                <div class="box-header with-border">
-                  <h3 class="box-title">Abonar Deuda Propiedad Nro <?php echo $datosdeuda->numero;?></h3>
-                </div><!-- /.box-header -->
-                <!-- form start -->
-                <form id="basicBootstrapForm" action="<?php echo base_url();?>payments/submit_abono" method="post" role="form"  enctype="multipart/form-data">
-                  <div class="box-body">
-                    <div class='row'>
-                      <div class='col-md-12'>
-                        <div class="form-group">
-                          <label for="monto">Pago Deuda Total</label> 
-                          &nbsp;&nbsp;<input type="checkbox" name="pagototal" id="pagototal" class="minimal" <?php echo $datosdeuda->saldo_publicado <= 0 ? 'disabled' : ''; ?>/>   
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                          <label for="monto">Monto</label>  
-                          <div class="input-group">
-                            <span class="input-group-addon">$</span>
-                            <input type="text" id="monto" name="monto" class="form-control miles" placeholder="Deuda Actual: <?php echo $datosdeuda->saldo_publicado > 0 ? "$ ".number_format($datosdeuda->saldo_publicado,0,".",".") : 0;?>">
-                          </div>  
-                        </div>
-                      </div>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                            <label for="periodo">Per&iacute;odo</label>
-                            <select name="periodo" id="periodo" class="form-control" <?php echo $datosdeuda->saldo_publicado <= 0 ? 'disabled' : ''; ?> >
-                              <option value=""> <?php echo $datosdeuda->saldo_publicado <= 0 ? 'Sin Per&iacute;odos con deuda' : 'Seleccione Periodo'; ?></option>
-                              <?php $selected = false; ?>
-                              <?php foreach($datosperiodo as $key => $periodo){ ?>
-
-                                <?php
-                                    // Establecer el último período como seleccionado
-                                    if ($key === count($datosperiodo) - 1) {
-                                        $selected = true;
-                                    }
-                                ?>
-                                                                
-                              <option value="<?php echo $periodo->id;?>" <?php echo $selected ? 'selected' : ''; ?>><?php echo date2string($periodo->mes,$periodo->anno)." : $ ".number_format($periodo->saldo,0,".",".");?></option>
-                              <?php $selected = false; ?>
-                              <?php } ?>
-                            </select>
-                        </div> 
-                      </div>
-                    </div>
-
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                            <label for="fechapago">Fecha de Pago</label>
-                            <div class="input-group date form_date"  data-date="" data-date-format="dd MM yyyy" data-link-format="yyyy-mm-dd" >
-                              <span class="input-group-addon"><span class="glyphicon glyphicon-calendar"></span></span>
-                              <input class="form-control" size="16" type="text" readonly name="fechapago"  value="<?php echo date("d/m/Y"); ?>" placeholder="dd/mm/aaaa">
-                               
-                            </div>
-                        </div>  
-                      </div>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                            <label for="periodo">Forma de Pago</label>
-                            <select name="formas_pago" id="formas_pago" class="form-control">
-                              <option value="">Seleccione Forma de Pago</option>
-                              <?php foreach($formas_pago as $forma_pago){ ?>
-                              <option value="<?php echo $forma_pago->id;?>"><?php echo $forma_pago->nombre;?></option>
-                              <?php } ?>
-                            </select>
-                        </div>              
-                      </div>
-                    </div>
-
-
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                            <label for="banco">Banco</label>
-                            <select name="banco" id="banco" class="form-control" disabled>
-                              <option value="">Seleccione Banco</option>
-                              <?php foreach($bancos as $banco){ ?>
-                              <option value="<?php echo $banco->id;?>"><?php echo $banco->nombre;?></option>
-                              <?php } ?>
-                            </select>
-                        </div>  
-                      </div>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                          <label for="cheque">Nro. Cheque</label>  
-                           <input type="text" id="cheque" name="cheque" class="form-control" placeholder="Nro. Cheque" disabled>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                          <label for="ruttitular">Rut Titular</label>  
-                           <input type="text" id="ruttitular" name="ruttitular" class="form-control" placeholder="Rut Titular" disabled>
-                        </div> 
-                      </div>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                            <label for="fechadeposito">Fecha de Dep&oacute;sito</label>
-                            <div class="input-group date "  data-date="" data-date-format="dd MM yyyy" data-link-format="yyyy-mm-dd" id="div_fec_deposito">
-                              <span class="input-group-addon"><span class="glyphicon glyphicon-calendar"></span></span>
-                              <input class="form-control" size="16" type="text" readonly name="fechadeposito"  id="fechadeposito" value="" placeholder="dd/mm/aaaa" >
-                               
-                            </div>
-                        </div>  
-                      </div>                      
-                    </div>
-
-                    <div class='row'>
-                    
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                            <label for="exampleInputFile">Comprobante</label>
-                            <input type="file" id="userfile" name="userfile">
-                        </div>              
-                      </div>
-                    </div>                    
-                                                                                
-                       <input type="hidden" id="numero" name="numero" value="<?php echo $datosdeuda->numero;?>">
-                       <input type="hidden" id="idpropiedad" name="idpropiedad" value="<?php echo $datosdeuda->id;?>">
-                       <input type="hidden" id="deudatotal" name="deudatotal" value="<?php echo $datosdeuda->saldo_publicado;?>">
-                       <input type="hidden" id="form_token" name="form_token" value="<?php echo $form_token;?>">
-                  </div><!-- /.box-body -->
-                  <div class="box-footer">
-                    <button type="submit" id="btn_abonar" class="btn btn-success">Abonar</button>
-
-                    &nbsp;&nbsp;
-                    <a href="<?php echo base_url();?>payments/abonar_ggcc" class="btn btn-default">Volver</a>                    
-                  </div>
-                </form>
-              </div><!-- /.box -->
-
+          <!-- Encabezado -->
+          <div class="gg-hero">
+            <div class="gg-hero-ico"><i class="fa fa-money"></i></div>
+            <div class="gg-hero-main">
+              <h2 class="gg-hero-tit">Abonar Deuda <small>Propiedad Nro <?php echo $e($datosdeuda->numero); ?></small></h2>
+              <div class="gg-hero-sub"><i class="fa fa-user"></i>Responsable: <b><?php echo $e($datosdeuda->responsable); ?></b></div>
+            </div>
+            <div class="gg-hero-acc">
+              <a href="<?php echo base_url(); ?>payments/abonar_ggcc" class="gg-btn gg-btn-gris"><i class="fa fa-arrow-left"></i>Volver al listado</a>
             </div>
           </div>
+
+          <!-- Indicadores -->
+          <div class="gg-kpis" style="grid-template-columns: repeat(2, 1fr);">
+            <div class="gg-kpi <?php echo $con_deuda ? 'gg-kpi-deuda' : 'gg-kpi-aldia'; ?>">
+              <i class="fa fa-dollar gg-kpi-ico"></i>
+              <div class="gg-kpi-label">Deuda actual</div>
+              <div class="gg-kpi-valor">$ <?php echo number_format($con_deuda ? $datosdeuda->saldo_publicado : 0, 0, ".", "."); ?></div>
+              <div class="gg-kpi-sub"><?php echo $con_deuda ? 'Saldo publicado pendiente de pago' : 'La propiedad no tiene deuda pendiente'; ?></div>
+            </div>
+            <div class="gg-kpi <?php echo $num_periodos > 0 ? 'gg-kpi-ambar' : 'gg-kpi-verde'; ?>">
+              <i class="fa fa-calendar-check-o gg-kpi-ico"></i>
+              <div class="gg-kpi-label">Per&iacute;odos con deuda</div>
+              <div class="gg-kpi-valor"><?php echo $num_periodos; ?></div>
+              <div class="gg-kpi-sub"><?php echo $num_periodos > 0 ? 'Per&iacute;odos publicados con saldo' : 'Sin per&iacute;odos pendientes'; ?></div>
+            </div>
+          </div>
+
+          <div class="gg-panel">
+            <div class="gg-panel-head">
+              <h3><i class="fa fa-pencil-square-o"></i>Registrar abono</h3>
+            </div>
+
+            <!-- form start -->
+            <form id="basicBootstrapForm" class="gg-form" action="<?php echo base_url();?>payments/submit_abono" method="post" role="form"  enctype="multipart/form-data">
+
+              <div class="gg-nota"><i class="fa fa-info-circle"></i><span>El abono queda registrado como <b>pendiente de confirmaci&oacute;n</b> hasta que se concilie en el m&oacute;dulo Banco; en ese momento se env&iacute;a el comprobante confirmado al propietario.</span></div>
+
+              <!-- 1. Monto -->
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso">1</span>Monto a abonar</div>
+
+                <div class="gg-total-box">
+                  <div class="gg-total-txt">Marca esta opci&oacute;n para <b>pagar la deuda total</b> de la propiedad (se aplica a todos los per&iacute;odos).</div>
+                  <div class="form-group" style="margin:0;">
+                    <label for="pagototal" style="display:inline-block;margin:0 8px 0 0;">Pago Deuda Total</label>
+                    <input type="checkbox" name="pagototal" id="pagototal" class="minimal" <?php echo $datosdeuda->saldo_publicado <= 0 ? 'disabled' : ''; ?>/>
+                  </div>
+                </div>
+
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="monto">Monto</label>
+                      <div class="input-group">
+                        <span class="input-group-addon">$</span>
+                        <input type="text" id="monto" name="monto" class="form-control miles" placeholder="Deuda Actual: <?php echo $datosdeuda->saldo_publicado > 0 ? "$ ".number_format($datosdeuda->saldo_publicado,0,".",".") : 0;?>">
+                      </div>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="periodo">Per&iacute;odo</label>
+                      <select name="periodo" id="periodo" class="form-control" <?php echo $datosdeuda->saldo_publicado <= 0 ? 'disabled' : ''; ?> >
+                        <option value=""> <?php echo $datosdeuda->saldo_publicado <= 0 ? 'Sin Per&iacute;odos con deuda' : 'Seleccione Periodo'; ?></option>
+                        <?php $selected = false; ?>
+                        <?php foreach($datosperiodo as $key => $periodo){ ?>
+
+                          <?php
+                              // Establecer el último período como seleccionado
+                              if ($key === count($datosperiodo) - 1) {
+                                  $selected = true;
+                              }
+                          ?>
+
+                        <option value="<?php echo $periodo->id;?>" <?php echo $selected ? 'selected' : ''; ?>><?php echo date2string($periodo->mes,$periodo->anno)." : $ ".number_format($periodo->saldo,0,".",".");?></option>
+                        <?php $selected = false; ?>
+                        <?php } ?>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Pago -->
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso">2</span>Datos del pago</div>
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="fechapago">Fecha de Pago</label>
+                      <div class="input-group date form_date"  data-date="" data-date-format="dd MM yyyy" data-link-format="yyyy-mm-dd" >
+                        <span class="input-group-addon"><span class="glyphicon glyphicon-calendar"></span></span>
+                        <input class="form-control" size="16" type="text" readonly name="fechapago"  value="<?php echo date("d/m/Y"); ?>" placeholder="dd/mm/aaaa">
+                      </div>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="formas_pago">Forma de Pago</label>
+                      <select name="formas_pago" id="formas_pago" class="form-control">
+                        <option value="">Seleccione Forma de Pago</option>
+                        <?php foreach($formas_pago as $forma_pago){ ?>
+                        <option value="<?php echo $forma_pago->id;?>"><?php echo $forma_pago->nombre;?></option>
+                        <?php } ?>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Medio de pago -->
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso">3</span>Detalle del medio de pago <small>Se habilita seg&uacute;n la forma de pago elegida</small></div>
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="banco">Banco</label>
+                      <select name="banco" id="banco" class="form-control" disabled>
+                        <option value="">Seleccione Banco</option>
+                        <?php foreach($bancos as $banco){ ?>
+                        <option value="<?php echo $banco->id;?>"><?php echo $banco->nombre;?></option>
+                        <?php } ?>
+                      </select>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="cheque">Nro. Cheque</label>
+                      <input type="text" id="cheque" name="cheque" class="form-control" placeholder="Nro. Cheque" disabled>
+                    </div>
+                  </div>
+                </div>
+
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="ruttitular">Rut Titular</label>
+                      <input type="text" id="ruttitular" name="ruttitular" class="form-control" placeholder="Rut Titular" disabled>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="fechadeposito">Fecha de Dep&oacute;sito</label>
+                      <div class="input-group date "  data-date="" data-date-format="dd MM yyyy" data-link-format="yyyy-mm-dd" id="div_fec_deposito">
+                        <span class="input-group-addon"><span class="glyphicon glyphicon-calendar"></span></span>
+                        <input class="form-control" size="16" type="text" readonly name="fechadeposito"  id="fechadeposito" value="" placeholder="dd/mm/aaaa" >
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4. Comprobante -->
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso">4</span>Comprobante <small>Opcional</small></div>
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="userfile">Archivo del comprobante</label>
+                      <div class="gg-file">
+                        <input type="file" id="userfile" name="userfile">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <input type="hidden" id="numero" name="numero" value="<?php echo $datosdeuda->numero;?>">
+                <input type="hidden" id="idpropiedad" name="idpropiedad" value="<?php echo $datosdeuda->id;?>">
+                <input type="hidden" id="deudatotal" name="deudatotal" value="<?php echo $datosdeuda->saldo_publicado;?>">
+                <input type="hidden" id="form_token" name="form_token" value="<?php echo $form_token;?>">
+              </div>
+
+              <div class="gg-form-pie">
+                <button type="submit" id="btn_abonar" class="gg-btn gg-btn-primario"><i class="fa fa-check"></i>Abonar</button>
+                <a href="<?php echo base_url();?>payments/abonar_ggcc" class="gg-btn gg-btn-gris">Volver</a>
+              </div>
+            </form>
+          </div><!-- /.gg-panel -->
+
         </section><!-- /.content -->
 <script type="text/javascript">
     $(".form_date").datetimepicker({

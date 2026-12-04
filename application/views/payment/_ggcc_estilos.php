@@ -83,5 +83,44 @@
           .gg-panel .pagination > li > a { border: 0; border-radius: 16px !important; margin: 0 2px; color: #605ca8; }
           .gg-panel .pagination > .active > a, .gg-panel .pagination > .active > a:hover { background: #605ca8; color: #fff; }
 
+          /* Filtros rápidos del listado */
+          .gg-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+          .gg-filtro { border: 1px solid #d9d6ee; background: #fff; color: #605ca8; border-radius: 16px; padding: 5px 14px; font-size: 12px; font-weight: 600; cursor: pointer; outline: 0; transition: all .15s; }
+          .gg-filtro:hover { background: #f4f3fb; }
+          .gg-filtro.activo { background: #605ca8; border-color: #605ca8; color: #fff; }
+          .gg-filtro .gg-n { opacity: .75; margin-left: 4px; font-weight: 400; }
+          .gg-nro { display: inline-block; min-width: 46px; text-align: center; font-weight: 700; color: #4f4b95; background: #f4f3fb; border-radius: 8px; padding: 3px 10px; }
+          .gg-btn-mini { display: inline-block; height: 28px; line-height: 26px; padding: 0 14px; border-radius: 14px; font-size: 12px; font-weight: 600; background: #605ca8; color: #fff !important; text-decoration: none !important; box-shadow: 0 1px 4px rgba(96,92,168,.35); transition: background .15s; white-space: nowrap; }
+          .gg-btn-mini:hover { background: #4f4b95; }
+          .gg-btn-mini i { margin-right: 5px; }
+          .gg-btn-excel { border-color: #00a65a; color: #00844a; }
+          .gg-btn-excel:hover { background: #e1f5ea; color: #00844a; }
+
+          /* Formulario de abono */
+          .gg-form-sec { padding: 18px 22px 6px; border-bottom: 1px solid #f0f2f5; }
+          .gg-form-sec:last-of-type { border-bottom: 0; }
+          .gg-form-tit { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 14px; font-weight: 700; color: #153643; }
+          .gg-form-tit .gg-paso { flex: 0 0 26px; width: 26px; height: 26px; line-height: 26px; text-align: center; border-radius: 50%; font-size: 12px; color: #fff; background: #605ca8; }
+          .gg-form-tit small { font-weight: 400; color: #90a4ae; font-size: 12px; }
+          .gg-form label { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #78909c; font-weight: 600; margin-bottom: 5px; }
+          .gg-form .form-control { height: 38px; border-radius: 8px; border-color: #d9dde3; box-shadow: none; font-size: 14px; }
+          .gg-form .form-control:focus { border-color: #605ca8; box-shadow: 0 0 0 3px rgba(96,92,168,.14); }
+          .gg-form .form-control[disabled], .gg-form .form-control[readonly] { background: #f6f7f9; }
+          .gg-form .form-control[readonly] { background: #fff; cursor: pointer; }
+          .gg-form .input-group-addon { border-radius: 8px 0 0 8px; border-color: #d9dde3; background: #f4f3fb; color: #605ca8; font-weight: 700; }
+          .gg-form .input-group .form-control:last-child { border-radius: 0 8px 8px 0; }
+          .gg-form .form-group { margin-bottom: 16px; }
+          .gg-total-box { display: flex; align-items: center; gap: 12px; background: #f6f5fc; border: 1px dashed #c9c5ea; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
+          .gg-total-box .gg-total-txt { flex: 1; font-size: 13px; color: #44525f; }
+          .gg-total-box .gg-total-txt b { color: #153643; }
+          .gg-total-box label { margin: 0; text-transform: none; letter-spacing: 0; font-size: 13px; color: #153643; }
+          .gg-nota { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: #607d8b; background: #f8fafb; border-radius: 8px; padding: 10px 14px; margin: 0 22px 14px; }
+          .gg-nota i { color: #605ca8; margin-top: 2px; }
+          .gg-file { background: #fafbfc; border: 2px dashed #d9dde3; border-radius: 10px; padding: 16px; }
+          .gg-file input[type=file] { font-size: 13px; }
+          .gg-form-pie { padding: 14px 22px; border-top: 1px solid #eceff1; background: #fafbfc; border-radius: 0 0 10px 10px; display: flex; gap: 10px; flex-wrap: wrap; }
+          .gg-form-pie .gg-btn { height: 40px; line-height: 38px; padding: 0 24px; }
+          .gg-form-pie .gg-btn[disabled] { opacity: .6; cursor: default; }
+
           @media (max-width: 991px) { .gg-kpis { grid-template-columns: 1fr; } .gg-hero-acc { justify-content: flex-start; } }
 </style>

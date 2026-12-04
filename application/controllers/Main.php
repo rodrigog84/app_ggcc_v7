@@ -94,7 +94,18 @@ class Main extends CI_Controller
 
         //corrige saldos positivos
         $this->load->model('admin');
-        $result = $this->admin->asocia_saldos_positivos();
+
+        // Si el administrador debe elegir comunidad, solo se mostrará el listado de selección:
+        // no tiene sentido ejecutar (~1 seg) la corrección de saldos antes de eso.
+        $omitir_correccion = false;
+        if ($this->session->userdata('level') == 1 && $unidad_id == '' && !$this->session->userdata('comunidadid')) {
+            $comunidades_previas = $this->admin->comunidades_asignadas($this->session->userdata('user_id'), $this->session->userdata('level'));
+            $omitir_correccion = is_array($comunidades_previas) && count($comunidades_previas) > 1;
+        }
+
+        if (!$omitir_correccion) {
+            $result = $this->admin->asocia_saldos_positivos();
+        }
 
 
 
@@ -155,6 +166,17 @@ class Main extends CI_Controller
                 $num_comunidades = 1;
             }else{
                 $num_comunidades = 0;
+            }
+
+            // LISTADO LIVIANO DE COMUNIDADES DEL USUARIO (para el selector rápido del encabezado)
+            if (is_array($comunidades_asociadas) && count($comunidades_asociadas) > 1) {
+                $lista_comunidades = array();
+                foreach ($comunidades_asociadas as $com_asoc) {
+                    $lista_comunidades[] = array('id' => (int)$com_asoc->id, 'nombre' => $com_asoc->nombre);
+                }
+                $this->session->set_userdata('comunidades_usuario', $lista_comunidades);
+            } else {
+                $this->session->unset_userdata('comunidades_usuario');
             }
 
 

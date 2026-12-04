@@ -232,7 +232,21 @@
 
                 <?php $fin_suscripcion = $this->session->userdata('level') == 1 ? "Quedan " . $this->session->userdata('diasvencsuscripcion') . " d&iacute;as de Suscripci&oacute;n" : ""; ?>
 
-                <span class="" style="color:white;vertical-align:middle;text-align:center;top:0;bottom:0;margin:auto;position:absolute;padding: 15px 15px;"><?php echo $this->session->userdata('comunidadnombre') != '' ? "<b>Comunidad</b>: " . $this->session->userdata('comunidadnombre') . "&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;" . $fin_suscripcion : ''; ?><?php echo $this->session->userdata('comunidadnumero') != '' ? "  -   Propiedad Nro. " . $this->session->userdata('comunidadnumero') : ""; ?>
+                <?php
+                // Selector rápido de comunidad (solo administradores con más de una comunidad)
+                $com_lista_rapida = $this->session->userdata('level') == 1 ? $this->session->userdata('comunidades_usuario') : null;
+                $com_selector = is_array($com_lista_rapida) && count($com_lista_rapida) > 1 && $this->session->userdata('comunidadid') != '' && $this->session->userdata('comunidadnombre') != '';
+                ?>
+
+                <span class="" style="color:white;vertical-align:middle;text-align:center;top:0;bottom:0;margin:auto;position:absolute;padding: 15px 15px;"><?php
+                    if ($com_selector) {
+                        echo "<b>Comunidad</b>: ";
+                        $this->load->view('comunidad_switch', array('lista' => $com_lista_rapida, 'activa' => $this->session->userdata('comunidadid'), 'nombre' => $this->session->userdata('comunidadnombre')));
+                        echo "&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;" . $fin_suscripcion;
+                    } else {
+                        echo $this->session->userdata('comunidadnombre') != '' ? "<b>Comunidad</b>: " . $this->session->userdata('comunidadnombre') . "&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;" . $fin_suscripcion : '';
+                    }
+                ?><?php echo $this->session->userdata('comunidadnumero') != '' ? "  -   Propiedad Nro. " . $this->session->userdata('comunidadnumero') : ""; ?>
                     <!--div id="clock" class="clock">loading ...</div-->
                 </span>
 

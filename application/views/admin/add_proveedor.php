@@ -1,38 +1,63 @@
+<?php
+// Agregar / editar proveedor. Mismos campos (nombres e ids), validaciones y logica; solo cambia el diseno.
+get_instance()->load->view('payment/_ggcc_estilos');
+$e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); };
+$editando = $datos_form['idproveedor'] > 0;
+?>
         <!-- Main content -->
         <section class="content" >
-          <div class="row">
-            <div class="col-md-12">
-              <div class="box box-primary">
-                <div class="box-header">
-                  <h3 class="box-title"><?php echo $titulo; ?></h3>
-                </div><!-- /.box-header -->
-                <!-- form start -->
-                <form id="basicBootstrapForm" action="<?php echo base_url();?>admins/submit_proveedor" id="basicBootstrapForm" method="post">
-                  <div class="box-body">
+
+          <!-- Encabezado -->
+          <div class="gg-hero">
+            <div class="gg-hero-ico"><i class="fa <?php echo $editando ? 'fa-pencil' : 'fa-plus'; ?>"></i></div>
+            <div class="gg-hero-main">
+              <h2 class="gg-hero-tit"><?php echo $editando ? 'Editar Proveedor' : 'Agregar Proveedor'; ?> <small><?php echo $editando ? $e($datos_form['nombre']) : 'Nuevo proveedor de la comunidad'; ?></small></h2>
+              <div class="gg-hero-sub"><i class="fa fa-building-o"></i><?php echo $e($this->session->userdata('comunidadnombre')); ?></div>
+            </div>
+            <div class="gg-hero-acc">
+              <a href="<?php echo base_url();?>admins/admin_proveedor" class="gg-btn gg-btn-gris"><i class="fa fa-arrow-left"></i>Volver al listado</a>
+            </div>
+          </div>
+
+          <div class="gg-panel">
+            <!-- form start -->
+            <form id="basicBootstrapForm" class="gg-form" action="<?php echo base_url();?>admins/submit_proveedor" method="post">
+
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso"><i class="fa fa-truck"></i></span>Datos del proveedor</div>
+                <div class="row">
+                  <div class="col-md-12">
                     <div class="form-group">
                       <label for="proveedor">Proveedor</label>
-                      <input type="text" class="form-control" name="proveedor" id="proveedor" placeholder="Ingrese Nombre Proveedor" value="<?php echo $datos_form['nombre']; ?>" >
+                      <input type="text" class="form-control" name="proveedor" id="proveedor" placeholder="Ingrese Nombre Proveedor" value="<?php echo $e($datos_form['nombre']); ?>" >
                     </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="col-md-4">
                     <div class="form-group">
                       <label for="rut">Rut</label>
-                      <input type="text" class="form-control" name="rut" id="rut" placeholder="Ingrese Rut" value="<?php echo $datos_form['rut']; ?>" >
-                    </div>                    
+                      <input type="text" class="form-control" name="rut" id="rut" placeholder="Ingrese Rut" value="<?php echo $e($datos_form['rut']); ?>" >
+                    </div>
+                  </div>
+                  <div class="col-md-8">
                     <div class="form-group">
                       <label for="direccion">Direcci&oacute;n</label>
-                      <input type="text" class="form-control" name="direccion" id="direccion" placeholder="Ingrese Direcci&oacute;n" value="<?php echo $datos_form['direccion']; ?>" >
-                    </div>                    
-
-                  </div><!-- /.box-body -->
-                  <input type="hidden" name="idproveedor" value="<?php echo $datos_form['idproveedor']; ?>" >
-                  <div class="box-footer">
-                    <button type="submit" class="btn btn-success">Agregar</button>
-                    &nbsp;&nbsp;
-                    <a href="<?php echo base_url();?>admins/admin_proveedor" class="btn btn-default">Volver</a>
+                      <input type="text" class="form-control" name="direccion" id="direccion" placeholder="Ingrese Direcci&oacute;n" value="<?php echo $e($datos_form['direccion']); ?>" >
+                    </div>
                   </div>
-                </form>
-              </div><!-- /.box -->
+                </div>
               </div>
-          </div>
+
+              <div class="gg-nota"><i class="fa fa-info-circle"></i><span>El RUT se valida con su d&iacute;gito verificador y se formatea autom&aacute;ticamente (ej. 76.123.456-7).</span></div>
+
+              <input type="hidden" name="idproveedor" value="<?php echo $e($datos_form['idproveedor']); ?>" >
+              <div class="gg-form-pie">
+                <button type="submit" class="gg-btn gg-btn-primario"><i class="fa fa-check"></i><?php echo $editando ? 'Guardar cambios' : 'Agregar'; ?></button>
+                <a href="<?php echo base_url();?>admins/admin_proveedor" class="gg-btn gg-btn-gris">Volver</a>
+              </div>
+            </form>
+          </div><!-- /.gg-panel -->
         </section><!-- /.content -->
 
 

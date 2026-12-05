@@ -263,6 +263,7 @@ class Payments extends CI_Controller {
 
 
        		$parametros = array(
+       						'validar_deuda' => true, // registro manual: el pago total se valida contra la deuda real
        						'pagototal' => $this->input->post('pagototal'),
        						'idpropiedad' => $this->input->post("idpropiedad"),
        						'idperiodo' => $this->input->post("periodo") == null ? null : $this->input->post("periodo"),

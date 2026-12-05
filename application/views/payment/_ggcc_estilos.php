@@ -122,5 +122,52 @@
           .gg-form-pie .gg-btn { height: 40px; line-height: 38px; padding: 0 24px; }
           .gg-form-pie .gg-btn[disabled] { opacity: .6; cursor: default; }
 
+          /* Pestañas */
+          .gg-tabs { margin: 0; padding: 0 14px; list-style: none; display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #eceff1; background: #fafbfc; border-radius: 10px 10px 0 0; }
+          .gg-tabs > li { float: none; margin: 0; }
+          .gg-tabs > li > a { display: block; padding: 14px 16px 12px; color: #78909c; font-weight: 600; font-size: 13px; border: 0; border-bottom: 3px solid transparent; border-radius: 0 !important; background: transparent !important; margin: 0; }
+          .gg-tabs > li > a:hover { color: #605ca8; background: transparent; border-bottom-color: #d9d6ee; }
+          .gg-tabs > li.active > a, .gg-tabs > li.active > a:focus, .gg-tabs > li.active > a:hover { color: #605ca8; border: 0; border-bottom: 3px solid #605ca8; background: transparent; }
+          .gg-tabs .gg-tab-n { display: inline-block; min-width: 22px; padding: 1px 7px; margin-left: 6px; border-radius: 10px; font-size: 11px; font-weight: 700; background: #eceff1; color: #607d8b; text-align: center; }
+          .gg-tabs > li.active .gg-tab-n { background: #605ca8; color: #fff; }
+          .gg-tabpane { padding: 14px 20px 20px; }
+
+          /* Acciones de fila */
+          .gg-acciones { display: flex; gap: 6px; justify-content: flex-end; align-items: center; white-space: nowrap; }
+          .gg-ic-rojo { background: #fdecea; color: #dd4b39 !important; }
+          .gg-ic-rojo:hover { background: #dd4b39; color: #fff !important; }
+          .gg-ic-off { display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center; border-radius: 50%; color: #b0bec5; background: #f4f6f7; cursor: help; }
+          .gg-radios { padding-top: 6px; display: flex; align-items: center; }
+          .gg-form .gg-radios label { text-transform: none; letter-spacing: 0; font-size: 14px; color: #153643; font-weight: 600; margin: 0 0 0 2px; cursor: pointer; }
+          .gg-table td.form-group { margin: 0; }
+          .gg-table td.form-group.has-error input.lectura { border-color: #dd4b39; }
+          .gg-table td.form-group .help-block { text-align: left; }
+          .gg-ic-off.gg-ic-off-ancho { width: 66px; border-radius: 15px; }
+          .gg-ic-ph { display: inline-block; width: 30px; height: 30px; }
+          .gg-fvenc { white-space: nowrap; color: #607d8b; }
+          .gg-concepto { color: #153643; font-weight: 600; }
+          .gg-prov { color: #44525f; }
+          .gg-monto { font-weight: 700; color: #153643; white-space: nowrap; text-align: right; }
+          table.gg-table th.gg-der, table.gg-table td.gg-der { text-align: right; }
+
+          /* Detalle de solo lectura (Ver cuenta) */
+          .gg-dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0; padding: 8px 22px 16px; }
+          .gg-dl > div { padding: 12px 0; border-bottom: 1px solid #f0f2f5; }
+          .gg-dl > div.gg-dl-full { grid-column: 1 / -1; }
+          .gg-dl dt { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #90a4ae; font-weight: 600; margin: 0 0 3px; }
+          .gg-dl dd { margin: 0; font-size: 15px; color: #153643; font-weight: 600; word-break: break-word; }
+          .gg-dl dd.gg-dl-vacio { color: #b0bec5; font-weight: 400; }
+
+          /* Tablas editables (lecturas) */
+          .gg-table input.lectura { width: 120px; height: 32px; border: 1px solid #d9dde3; border-radius: 6px; padding: 0 8px; text-align: right; font-size: 13px; }
+          .gg-table input.lectura:focus { border-color: #605ca8; box-shadow: 0 0 0 3px rgba(96,92,168,.14); outline: 0; }
+          .gg-table tfoot th { background: #f4f3fb; color: #4f4b95; font-size: 13px; }
+          .gg-form .help-block { font-size: 12px; color: #90a4ae; margin: 5px 0 0; }
+          .gg-info-lista p { margin: 0 0 3px; }
+          .gg-info-lista .gg-info-et { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #90a4ae; font-weight: 600; margin-top: 12px; }
+          .gg-info-lista .gg-info-val { font-size: 14px; color: #153643; font-weight: 600; }
+          .gg-deuda-tag { display: inline-block; background: #fdecea; color: #c0392b; border-radius: 8px; padding: 8px 14px; font-size: 14px; font-weight: 700; }
+
+          @media (max-width: 991px) { .gg-dl { grid-template-columns: 1fr; } }
           @media (max-width: 991px) { .gg-kpis { grid-template-columns: 1fr; } .gg-hero-acc { justify-content: flex-start; } }
 </style>

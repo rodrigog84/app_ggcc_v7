@@ -1,141 +1,165 @@
+<?php
+// Cobro por lectura individual (agregar / editar). Mismos campos (nombres e ids), cálculos y validaciones; solo cambia el diseño.
+get_instance()->load->view('payment/_ggcc_estilos');
+$e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); };
+$editando = isset($idcuenta);
+?>
         <!-- Main content -->
         <section class="content">
-        <form id="basicBootstrapForm" action="<?php echo isset($idcuenta) ? base_url().'accounts/submit_edit_cobro_individual' :  base_url().'accounts/submit_cobro_individual'; ?>" id="basicBootstrapForm" method="post">
+
+          <!-- Encabezado -->
+          <div class="gg-hero">
+            <div class="gg-hero-ico"><i class="fa fa-tachometer"></i></div>
+            <div class="gg-hero-main">
+              <h2 class="gg-hero-tit"><?php echo $editando ? 'Editar' : 'Agregar'; ?> Lectura Individual <small>Distribuci&oacute;n de valores</small></h2>
+              <div class="gg-hero-sub"><i class="fa fa-tag"></i><?php echo $e($info_cuenta['concepto']); ?> &middot; <?php echo $e($info_cuenta['proveedor']); ?></div>
+            </div>
+            <div class="gg-hero-acc">
+              <a href="<?php echo $editando ? base_url().'accounts/editar_cuenta' : base_url().'accounts/add_cuenta'; ?>" class="gg-btn gg-btn-gris"><i class="fa fa-arrow-left"></i>Volver</a>
+            </div>
+          </div>
+
+        <form id="basicBootstrapForm" class="gg-form" action="<?php echo $editando ? base_url().'accounts/submit_edit_cobro_individual' :  base_url().'accounts/submit_cobro_individual'; ?>" method="post">
          <div class="row">
 
-            <div class="col-md-6">
+            <div class="col-md-7">
 
-              <div class="box box-primary">
-                <div class="box-header with-border">
-                  <h3 class="box-title">Distribuci&oacute;n de Valores</h3>
-                </div><!-- /.box-header -->
-                <!-- form start -->
+              <div class="gg-panel">
+                <div class="gg-panel-head">
+                  <h3><i class="fa fa-sliders"></i>Distribuci&oacute;n de Valores</h3>
+                </div><!-- /.gg-panel-head -->
 
+                <div class="gg-form-sec">
+                  <div class="form-group">
+                    <span class="gg-deuda-tag">MONTO DEUDA $ <?php echo number_format($datos_cuenta['monto'],0,".",".");?></span>
+                  </div>
 
-                  <div class="box-body">
-                        <div class="form-group">
-                          <label for="fr"><h4><span class="label label-danger">MONTO DEUDA $ <?php echo number_format($datos_cuenta['monto'],0,".",".");?></span></h4></label>
-                          
+                  <div class='row'>
+                    <div class='col-md-6'>
+                      <div class="form-group">
+                        <label for="periodo">Per&iacute;odo Cargo</label>
+                        <select name="periodo" id="periodo" class="form-control" >
+                          <option value="">Seleccione un Per&iacute;odo</option>
+                          <?php foreach($datosperiodo as $periodo){ ?>
+                            <?php if($editando){
+                              $periodoselected = $periodo->id == $datos_cuenta['idperiodo'] ? "selected" : "";
+                            }else{
+                                $periodoselected = "";
+                            } ?>
+                            <option value="<?php echo $periodo->id;?>" <?php echo $periodoselected;?>><?php echo date2string($periodo->mes,$periodo->anno);?></option>
+                          <?php } ?>
+                        </select>
+                      </div>
+                    </div>
+                    <div class='col-md-6'>
+                      <div class="form-group">
+                        <label for="unidad_medida">Unidad de Medida</label>
+                        <select name="unidad_medida" id="unidad_medida" class="form-control" >
+                          <option value="">Seleccione Unidad de Medida</option>
+                          <option value="m3" <?php echo $info_cuenta['unidadmedida'] == 'm3' ? 'selected' : '';?> >m3</option>
+                          <option value="kw" <?php echo $info_cuenta['unidadmedida'] == 'kw' ? 'selected' : '';?> >kw</option>
+                          <option value="unidad" <?php echo $info_cuenta['unidadmedida'] == 'unidad' ? 'selected' : '';?> >unidad</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="medicion_previa">Obtener Mediciones</label>
+                    <select name="medicion_previa" id="medicion_previa" class="form-control" >
+                      <option value="">Seleccione cuenta</option>
+                    </select>
+                    <p class="help-block">Permite obtener mediciones de una cuenta anteriormente ingresada.</p>
+                  </div>
+
+                  <div class="form-group" <?php echo $editando ? "style='display:none'" : "";?>>
+                    <label for="nuevomedidor" style="display:inline-block;margin-right:10px;">Nuevo Medidor</label>
+                    <input type="checkbox" name="nuevomedidor" id="nuevomedidor" class="minimal" <?php echo $nuevomedidor == 'Y' ? 'checked' : '';?> />
+                    <p class="help-block">Al seleccionarlo, las mediciones partir&aacute;n desde cero.</p>
+                  </div>
+
+                  <div class='row'>
+                    <div class='col-md-4' <?php echo $editando ? "style='display:none'" : "";?>>
+                      <div class="form-group">
+                        <label for="porc">Porcentaje Cobro Individual</label>
+                        <div class="input-group">
+                          <span class="input-group-addon">%</span>
+                          <input type="text" class="form-control" name="porc" id="porc" onpaste="return false" placeholder="Porcentaje" value="100">
                         </div>
-                        <div class="form-group">
-                          <label for="periodo">Per&iacute;odo Cargo</label>    
-                          <select name="periodo" id="periodo"  class="form-control"  >
-                              <option value="">Seleccione un Per&iacute;odo</option>
-                              <?php foreach($datosperiodo as $periodo){ ?>
-                                <?php if(isset($idcuenta)){
-                                  $periodoselected = $periodo->id == $datos_cuenta['idperiodo'] ? "selected" : "";
-                                }else{
-                                    $periodoselected = "";
-                                } ?>
-                              <option value="<?php echo $periodo->id;?>" <?php echo $periodoselected;?>><?php echo date2string($periodo->mes,$periodo->anno);?></option>
-                              <?php } ?>
-                          </select>
-                        </div>   
-                        <div class="form-group">
-                          <label for="medicion_previa">Obtener Mediciones</label>    
-                          <select name="medicion_previa" id="medicion_previa"  class="form-control"  >
-                              <option value="">Seleccione cuenta</option>
-                          </select>
-                          <p class="help-block">(*) Permite obtener mediciones de una cuenta anteriormente ingresada.</p>                                            
-                        </div>  
-
-                        <div class="form-group" > 
-                          <label for="unidad_medida">Unidad de Medida</label>    
-                          <select name="unidad_medida" id="unidad_medida"  class="form-control"  >
-                              <option value="">Seleccione Unidad de Medida</option>
-                              <option value="m3" <?php echo $info_cuenta['unidadmedida'] == 'm3' ? 'selected' : '';?> >m3</option>
-                              <option value="kw" <?php echo $info_cuenta['unidadmedida'] == 'kw' ? 'selected' : '';?> >kw</option>
-                              <option value="unidad" <?php echo $info_cuenta['unidadmedida'] == 'unidad' ? 'selected' : '';?> >unidad</option>
-                          </select>
-                        </div>      
-                        <div class="form-group"  <?php echo isset($idcuenta) ? "style='display:none'" : "";?>>
-                          <label for="unidad_medida">Nuevo Medidor</label>    
-                          &nbsp;&nbsp;<input type="checkbox" name="nuevomedidor" id="nuevomedidor" class="minimal" <?php echo $nuevomedidor == 'Y' ? 'checked' : '';?> />                             
-                          <p class="help-block">(*) Al seleccionar las mediciones partir&aacute;n desde cero.</p>                                            
-                        </div>                                           
-                        
-                        <div class="form-group" <?php echo isset($idcuenta) ? "style='display:none'" : "";?>>
-                              <label for="documento">Porcentaje Cobro Individual</label>    
-                              <div class="input-group">                               
-                                <span class="input-group-addon">%</span>
-                                <input type="text" class="form-control" name="porc" id="porc" onpaste="return false" placeholder="Porcentaje Cobro Individual" value="100">
-                              </div>
-                        </div>                  
-
-                        <div class="form-group">
-                              <label for="monto_ci">Monto Cobro Individual</label>   
-                              <div class="input-group"> 
-                                <span class="input-group-addon">$</span>
-                                <input type="text" class="form-control miles" name="monto_ci" id="monto_ci" onpaste="return false" <?php echo isset($idcuenta) ? "" : "readonly";?> value="<?php echo number_format($datos_cuenta['monto'],0,".",".");?>">
-                              </div>
-                        </div>  
-                        <div class="form-group" <?php echo isset($idcuenta) ? "style='display:none'" : "";?>>
-                              <label for="monto_ci">Monto Cobro Gasto Com&uacute;n</label>    
-                              <div class="input-group"> 
-                                <span class="input-group-addon">$</span>
-                                <input type="text" class="form-control" name="monto_gc" id="monto_gc" onpaste="return false" readonly value="0">
-                              </div>
-                        </div>  
-                        <input type="hidden" name="total_cuenta" id="total_cuenta" value="<?php echo $datos_cuenta['monto'];?>" >
-                  </div><!-- /.box-body -->
-              </div><!-- /.box -->
+                      </div>
+                    </div>
+                    <div class='<?php echo $editando ? "col-md-6" : "col-md-4"; ?>'>
+                      <div class="form-group">
+                        <label for="monto_ci">Monto Cobro Individual</label>
+                        <div class="input-group">
+                          <span class="input-group-addon">$</span>
+                          <input type="text" class="form-control miles" name="monto_ci" id="monto_ci" onpaste="return false" <?php echo $editando ? "" : "readonly";?> value="<?php echo number_format($datos_cuenta['monto'],0,".",".");?>">
+                        </div>
+                      </div>
+                    </div>
+                    <div class='col-md-4' <?php echo $editando ? "style='display:none'" : "";?>>
+                      <div class="form-group">
+                        <label for="monto_gc">Monto Cobro Gasto Com&uacute;n</label>
+                        <div class="input-group">
+                          <span class="input-group-addon">$</span>
+                          <input type="text" class="form-control" name="monto_gc" id="monto_gc" onpaste="return false" readonly value="0">
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <input type="hidden" name="total_cuenta" id="total_cuenta" value="<?php echo $datos_cuenta['monto'];?>" >
+                </div><!-- /.gg-form-sec -->
+              </div><!-- /.gg-panel -->
 
             </div>
 
 
-            <div class="col-md-6">
-              <div class="box box-primary ">
-                <div class="box-header ">
-                  <h3 class="box-title">Informaci&oacute;n de Cuenta</h3>
-                </div><!-- /.box-header -->
-                <div class="box-body">
-                  <table class="table">
-                    <tr>
-                    <td>
-                    <p><b>Concepto</b></p>
-                    <p><i class="fa fa-circle-o text-light-blue"></i>&nbsp;&nbsp;<?php echo $info_cuenta['concepto']; ?></p>
-                    <p><b>Proveedor</b></p>
-                    <p><i class="fa fa-circle-o text-light-blue"></i>&nbsp;&nbsp;<?php echo $info_cuenta['proveedor']; ?></p>
-                    <p><b>Tipo Documento</b></p>
-                    <p><i class="fa fa-circle-o text-light-blue"></i>&nbsp;&nbsp;<?php echo $info_cuenta['tipodoc']; ?></p>                   
-                    <p><b>Nro. Documento</b></p>
-                    <p><i class="fa fa-circle-o text-light-blue"></i>&nbsp;&nbsp;<?php echo $info_cuenta['nrodocumento']; ?></p>                   
-                    </td>
-                    </tr>
-                    </table>
-                </div><!-- /.box-body -->
-              </div><!-- /.box -->
-            </div><!-- /.col (left) -->
+            <div class="col-md-5">
+              <div class="gg-panel">
+                <div class="gg-panel-head">
+                  <h3><i class="fa fa-info-circle"></i>Informaci&oacute;n de Cuenta</h3>
+                </div><!-- /.gg-panel-head -->
+                <div class="gg-panel-body gg-info-lista" style="padding-top:4px;">
+                  <p class="gg-info-et">Concepto</p>
+                  <p class="gg-info-val"><?php echo $e($info_cuenta['concepto']); ?></p>
+                  <p class="gg-info-et">Proveedor</p>
+                  <p class="gg-info-val"><?php echo $e($info_cuenta['proveedor']); ?></p>
+                  <p class="gg-info-et">Tipo Documento</p>
+                  <p class="gg-info-val"><?php echo $e($info_cuenta['tipodoc']); ?></p>
+                  <p class="gg-info-et">Nro. Documento</p>
+                  <p class="gg-info-val"><?php echo $e($info_cuenta['nrodocumento']); ?></p>
+                </div><!-- /.gg-panel-body -->
+              </div><!-- /.gg-panel -->
+            </div><!-- /.col (right) -->
 
-         
           </div>
 
           <div class="row">
-            
+
             <div class="col-md-12">
 
-              <div class="box box-primary">
-                <div class="box-header">
-                  <h3 class="box-title">Listado de Propiedades</h3>  
-                </div><!-- /.box-header -->
+              <div class="gg-panel">
+                <div class="gg-panel-head">
+                  <h3><i class="fa fa-th-list"></i>Listado de Propiedades</h3>
+                </div><!-- /.gg-panel-head -->
 
-                <div class="box-body table-responsive no-padding">
-                  <table  class="table table-hover">
+                <div class="gg-panel-body table-responsive">
+                  <table class="table gg-table">
                   <thead>
                     <tr>
                       <th>Propiedad</th>
-                      <th>Lectura Anterior</th>
-                      <th>Lectura Actual</th>
-                      <th>Total Consumo</th>
-                      <th>Monto a Pagar ($)</th>
+                      <th class="gg-der">Lectura Anterior</th>
+                      <th class="gg-der">Lectura Actual</th>
+                      <th class="gg-der">Total Consumo</th>
+                      <th class="gg-der">Monto a Pagar ($)</th>
                     </tr>
                   </thead>
                   <tbody>
                     <?php foreach($propiedades as $propiedad){ ?>
                     <tr>
-                      <td><?php echo $propiedad->numero;?></td>
-                      <td class="form-group">
-                        <?php if(isset($idcuenta)){
+                      <td><span class="gg-nro"><?php echo $e($propiedad->numero);?></span></td>
+                      <td class="form-group gg-der">
+                        <?php if($editando){
                                 $lectura_anterior = isset($datos_lectura_ant[$propiedad->id]) ? $datos_lectura_ant[$propiedad->id] : 0;
                         }else{
                                 $lectura_anterior = isset($datos_lectura[$propiedad->id]) ? $datos_lectura[$propiedad->id] : 0;
@@ -146,47 +170,44 @@
                         <input type="text" class="lectura lect_anterior" name="lectura_anterior-<?php echo $propiedad->id;?>" id="lectura_anterior-<?php echo $propiedad->id;?>" value="<?php echo $lectura_anterior;?>" <?php /*echo $readonly; */?> >
                         <input type="hidden" class="lecturah lect_anteriorh" name="hlectura_anteriorh-<?php echo $propiedad->id;?>" id="hlectura_anterior-<?php echo $propiedad->id;?>" value="<?php echo $lectura_anterior;?>" >
                       </td>
-                      <td class="form-group"> 
+                      <td class="form-group gg-der">
                               <input type="text" class="lectura lect_actual" name="lectura_actual-<?php echo $propiedad->id;?>" id="lectura_actual-<?php echo $propiedad->id;?>" value="<?php echo $datos_lectura[$propiedad->id];?>" >
                       </td>
-                      <td ><b><span id="span_consumo-<?php echo $propiedad->id;?>">0</span></b><input type="hidden" name="consumo-<?php echo $propiedad->id;?>" id="consumo-<?php echo $propiedad->id;?>" value="0" readonly></td>
-                      <td ><b><span id="span_monto_pagar-<?php echo $propiedad->id;?>">0</span></b><input type="hidden" name="monto_pagar-<?php echo $propiedad->id;?>" id="monto_pagar-<?php echo $propiedad->id;?>" value="0" readonly></td>
+                      <td class="gg-der"><b><span id="span_consumo-<?php echo $propiedad->id;?>">0</span></b><input type="hidden" name="consumo-<?php echo $propiedad->id;?>" id="consumo-<?php echo $propiedad->id;?>" value="0" readonly></td>
+                      <td class="gg-der"><b><span id="span_monto_pagar-<?php echo $propiedad->id;?>">0</span></b><input type="hidden" name="monto_pagar-<?php echo $propiedad->id;?>" id="monto_pagar-<?php echo $propiedad->id;?>" value="0" readonly></td>
                     </tr>
                     <?php } ?>
                   </tbody>
                   <tfoot>
                     <tr>
                       <th>Totales</th>
-                      <th><span id="total_lectura_anterior">0</span></th>
-                      <th><span id="total_lectura_actual">0</span></th>
-                      <th ><span id="total_consumo">0</span></th>
-                      <th ><span id="total_monto_pagar">0</span></th>
+                      <th class="gg-der"><span id="total_lectura_anterior">0</span></th>
+                      <th class="gg-der"><span id="total_lectura_actual">0</span></th>
+                      <th class="gg-der"><span id="total_consumo">0</span></th>
+                      <th class="gg-der"><span id="total_monto_pagar">0</span></th>
                     </tr>
-                  </tfoot>                  
+                  </tfoot>
                   </table>
 
+                </div><!-- /.gg-panel-body -->
+                <div class="gg-form-pie">
+                  <!-- #messages is where the messages are placed inside -->
 
-
-
-                </div><!-- /.box-body -->
-                <div class="box-footer">
-                    <!-- #messages is where the messages are placed inside -->
-               
-                  <button type="submit" class="btn btn-success" id="agregar" style="display:none"><?php echo isset($idcuenta) ? "Editar" : "Agregar";?></button>
-                  <input type="button" id="recalcular" class="btn btn-primary" value="Calcular" >
-                  <input type="hidden" id="idcuenta" name="idcuenta" value="<?php echo isset($idcuenta) ? $idcuenta : 0;?>" >
-                  &nbsp;&nbsp;                  
-                  <a href="<?php echo isset($idcuenta) ? base_url().'accounts/editar_cuenta' :  base_url().'accounts/add_cuenta'; ?>" class="btn btn-default">Volver</a>
+                  <button type="submit" class="gg-btn gg-btn-primario" id="agregar" style="display:none"><i class="fa fa-check"></i><?php echo $editando ? "Guardar cambios" : "Agregar";?></button>
+                  <button type="button" id="recalcular" class="gg-btn gg-btn-primario"><i class="fa fa-calculator"></i>Calcular</button>
+                  <input type="hidden" id="idcuenta" name="idcuenta" value="<?php echo $editando ? $idcuenta : 0;?>" >
+                  <a href="<?php echo $editando ? base_url().'accounts/editar_cuenta' :  base_url().'accounts/add_cuenta'; ?>" class="gg-btn gg-btn-gris">Volver</a>
+                  <span class="help-block" style="margin:10px 0 0 6px;">Presione <b>Calcular</b> para distribuir el monto y habilitar el bot&oacute;n de guardar.</span>
                 </div>
 
-              </div><!-- /.box -->
-              
+              </div><!-- /.gg-panel -->
+
             </div>
           </div>
           </form>
         </section><!-- /.content -->
- 
- <script>
+
+<script>
 
 $(document).ready(function() {
     recalcula_form();

@@ -1,227 +1,225 @@
-
-
+<?php
+// Agregar cuenta. Mismos campos (nombres e ids), validaciones y lógica; solo cambia el diseño.
+get_instance()->load->view('payment/_ggcc_estilos');
+$e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); };
+?>
         <!-- Main content -->
         <section class="content" >
-        <?php if(isset($message)): ?>
-         <div class="row">
-            <div class="col-md-12">
-                      <div class="alert alert-<?php echo $classmessage; ?> alert-dismissable">
-                        <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
-                        <h4><i class="icon fa <?php echo $icon;?>"></i> Alerta!</h4>
-                        <?php echo $message;?>
-                      </div>
-            </div>            
-          </div>
-          <?php endif; ?>
-          <br>
-          <div class="row">
-            
-            <div class="col-md-12">
 
-              <div class="box box-primary">
-                <div class="box-header with-border">
-                  <h3 class="box-title">Agregar Cuenta</h3>
-                </div><!-- /.box-header -->
-                <!-- form start -->
-                <form id="basicBootstrapForm" action="<?php echo base_url();?>accounts/submit_cuenta" method="post" role="form" enctype="multipart/form-data">
-                  <div class="box-body">
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="proveedor">Proveedor</label>    
-                              <select name="proveedor" id="proveedor"  class="form-control" >
-                                  <option value="">Seleccione un proveedor</option>
-                                  <?php foreach ($proveedores as $proveedor) { ?>
-                                      <option value="<?php echo $proveedor->id;?>" ><?php echo $proveedor->nombre;?></option>
-                                  <?php } ?>
-                              </select>
-                        </div>
-                      </div>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="tipodoc">Tipo Documento Tributario</label>    
-                              <select name="tipodoc" id="tipodoc"  class="form-control" >
-                                  <option value="">Seleccione un Tipo de Documento</option>
-                                  <?php foreach ($tipodoc as $documento) { ?>
-                                      <option value="<?php echo $documento->id;?>" ><?php echo $documento->nombre;?></option>
-                                  <?php } ?>
-                              </select>
-                        </div>
-                      </div>   
-                    </div>                 
+          <?php if(isset($message)){ get_instance()->load->view('accounts/_cuentas_aviso', array('message' => $message, 'classmessage' => $classmessage, 'icon' => $icon)); } ?>
 
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="documento">Nro. Documento</label>    
-                              <input type="text" class="form-control" name="documento" id="documento" placeholder="Nro. de Documento">
-                        </div>   
-                      </div>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                                <label for="fecdocumento">Fecha Documento</label>
-                                 <div class="input-group date form_date"  data-date="" data-date-format="dd MM yyyy" data-link-format="yyyy-mm-dd" >
-                                    <span class="input-group-addon"><span class="glyphicon glyphicon-calendar"></span></span>
-                                    <input class="form-control" size="16" type="text" readonly name="fecdocumento" id="fecdocumento" value="<?php echo date('d/m/Y');?>" placeholder="dd/mm/aaaa">
-                                     
-                                 </div>
-                        </div> 
-                      </div>  
-                    </div>
-
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="concepto">Concepto</label>      
-                              <?php $label_concepto = ""; ?>
-                              <select name="concepto" id="concepto"  class="form-control"  >
-                                  <option value="">Seleccione un concepto</option>
-                                  <?php foreach ($conceptos as $concepto) { ?>
-                                      <?php if($concepto->idpadre != $label_concepto){
-                                              if($label_concepto != ''){
-                                                  echo "</optgroup>";
-                                              }
-                                              echo "<optgroup label='". $concepto->nombrepadre . "''>";
-                                              $label_concepto = $concepto->idpadre;
-                                      } ?>
-                                      <?php if(!($concepto->idpadre == '' && $concepto->hijos > 0)){ ?>
-                                        <option value="<?php echo $concepto->id;?>" ><?php echo $concepto->nombre;?></option>
-                                      <?php } ?>
-                                  <?php } 
-                                        if($label_concepto != ''){
-                                          echo "</optgroup>";
-                                        }
-                                        ?>                                
-                              </select>
-                        </div>   
-                      </div>
-
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="monto">Monto</label>    
-                              <div class="input-group">
-                                <span class="input-group-addon">$</span>
-                                <input type="text" class="form-control miles" name="monto" id="monto" placeholder="Monto">
-                              </div>
-                        </div>   
-                      </div>
-                    </div>
-
-
-
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="formapago">Cuotas</label>    
-                              <br><input type="radio" name="cuotas" id="cc" class="minimal"  value='cc'  />&nbsp;
-                              <label for="tc">Si</label>
-                              &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-                              <input type="radio" name="cuotas" id="sc" class="minimal"  value='sc' checked/>&nbsp;
-                              <label for="tc">No</label>                          
-                         
-                        </div>
-                      </div>
-                      <div class='col-md-6'>
-
-
-                        <div class="form-group">
-                              <label for="formapago">N&uacute;mero Cuotas</label>    
-                              <select name="numcuotas" id="numcuotas"  class="form-control" disabled >
-                                  <option value="">Seleccione N&uacute;mero de Cuotas</option>
-                                  <?php for($i=2;$i<=18;$i++){ ?>
-                                    <option value="<?php echo $i; ?>"><?php echo $i; ?></option>
-                                  <?php } ?>
-                              </select>
-                        </div>   
-                      </div>
-                    </div>                    
-
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="monto">Monto Cuota Aprox.</label>    
-                              <div class="input-group">
-                                <span class="input-group-addon">$</span>
-                                <input type="text" class="form-control" name="montocuota" id="montocuota" placeholder="Monto Cuota" readonly="">
-                              </div>
-                        </div>   
-                      </div>
-
-
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                            <label for="fecvencimiento">Fecha Vencimiento</label>
-                              <div class="input-group date form_date"  data-date="" data-date-format="dd MM yyyy" data-link-format="yyyy-mm-dd" >
-                                 <span class="input-group-addon"><span class="glyphicon glyphicon-calendar"></span></span>                              
-                                <input class="form-control" size="16" type="text" readonly name="fecvencimiento" id="fecvencimiento" value="<?php echo date('d/m/Y');?>" placeholder="dd/mm/aaaa">
-
-                              </div>
-                        </div>   
-                      </div>
-
-
-                    </div> 
-
-                    <div class='row'>
-
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="formapago">Forma de Cobro</label>    
-                              <select name="formapago" id="formapago"  class="form-control" >
-                                  <option value="">Seleccione una Forma de Pago</option>
-                                  <optgroup label='Asignaci&oacute;n Tradicional'>
-                                      <option value="gc">Gasto Com&uacute;n</option>
-                                      <option value="ci">Cobro por Lectura Individual</option>
-                                      <option value="sc">Sin Cobro</option>
-                                      <option value="af">Activo Fijo</option>
-                                  </optgroup>
-                                  <optgroup label='Fondos'>
-                                      <option value="fr">Fondo de Reserva</option>
-                                      <?php foreach($fondos as $fondo){ ?>
-                                            <option value="<?php echo 'f-'.$fondo->id;?>"><?php echo $fondo->nombre;?></option>
-                                      <?php } ?>
-                                  </optgroup>
-                              </select>
-                        </div>
-                      </div>                       
-
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                            <label for="descripcion">Descripci&oacute;n</label>    
-                            <textarea class="form-control" rows="3" name="descripcion" id="descripcion" placeholder="Descripcion"></textarea>
-                        </div>  
-                      </div>                                         
-
-                    </div>
-
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                                <div class="form-group">
-                                  <label for="exampleInputFile">Adjuntar Comprobante</label>
-                                  <input type="file" id="userfile" name="userfile">
-                                </div>
-                        </div>  
-                      </div>
-                    </div>
-
-                    <input type="hidden" name="idcuenta" id="idcuenta" value="0" >
-
-                  </div><!-- /.box-body -->
-                  <div class="box-footer">
-                    <button type="submit" class="btn btn-success">Agregar</button>
-                    &nbsp;&nbsp;
-                    <a href="<?php echo base_url();?>accounts/editar_cuenta" class="btn btn-default">Volver</a>                    
-                  </div>
-                </form>
-              </div><!-- /.box -->
-
+          <!-- Encabezado -->
+          <div class="gg-hero">
+            <div class="gg-hero-ico"><i class="fa fa-plus"></i></div>
+            <div class="gg-hero-main">
+              <h2 class="gg-hero-tit">Agregar Cuenta <small>Nueva cuenta de la comunidad</small></h2>
+              <div class="gg-hero-sub"><i class="fa fa-building-o"></i><?php echo $e($this->session->userdata('comunidadnombre')); ?></div>
+            </div>
+            <div class="gg-hero-acc">
+              <a href="<?php echo base_url();?>accounts/editar_cuenta" class="gg-btn gg-btn-gris"><i class="fa fa-arrow-left"></i>Volver al listado</a>
             </div>
           </div>
+
+          <div class="gg-panel">
+            <!-- form start -->
+            <form id="basicBootstrapForm" class="gg-form" action="<?php echo base_url();?>accounts/submit_cuenta" method="post" role="form" enctype="multipart/form-data">
+
+              <!-- 1. Documento -->
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso">1</span>Documento</div>
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="proveedor">Proveedor</label>
+                      <select name="proveedor" id="proveedor" class="form-control" >
+                        <option value="">Seleccione un proveedor</option>
+                        <?php foreach ($proveedores as $proveedor) { ?>
+                          <option value="<?php echo $proveedor->id;?>" ><?php echo $e($proveedor->nombre);?></option>
+                        <?php } ?>
+                      </select>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="tipodoc">Tipo Documento Tributario</label>
+                      <select name="tipodoc" id="tipodoc" class="form-control" >
+                        <option value="">Seleccione un Tipo de Documento</option>
+                        <?php foreach ($tipodoc as $documento) { ?>
+                          <option value="<?php echo $documento->id;?>" ><?php echo $e($documento->nombre);?></option>
+                        <?php } ?>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="documento">Nro. Documento</label>
+                      <input type="text" class="form-control" name="documento" id="documento" placeholder="Nro. de Documento">
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="fecdocumento">Fecha Documento</label>
+                      <div class="input-group date form_date" data-date="" data-date-format="dd MM yyyy" data-link-format="yyyy-mm-dd" >
+                        <span class="input-group-addon"><span class="glyphicon glyphicon-calendar"></span></span>
+                        <input class="form-control" size="16" type="text" readonly name="fecdocumento" id="fecdocumento" value="<?php echo date('d/m/Y');?>" placeholder="dd/mm/aaaa">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Detalle -->
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso">2</span>Detalle de la cuenta</div>
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="concepto">Concepto</label>
+                      <?php $label_concepto = ""; ?>
+                      <select name="concepto" id="concepto" class="form-control" >
+                        <option value="">Seleccione un concepto</option>
+                        <?php foreach ($conceptos as $concepto) { ?>
+                          <?php if($concepto->idpadre != $label_concepto){
+                                  if($label_concepto != ''){
+                                      echo "</optgroup>";
+                                  }
+                                  echo "<optgroup label='". $e($concepto->nombrepadre) . "'>";
+                                  $label_concepto = $concepto->idpadre;
+                          } ?>
+                          <?php if(!($concepto->idpadre == '' && $concepto->hijos > 0)){ ?>
+                            <option value="<?php echo $concepto->id;?>" ><?php echo $e($concepto->nombre);?></option>
+                          <?php } ?>
+                        <?php }
+                              if($label_concepto != ''){
+                                echo "</optgroup>";
+                              }
+                        ?>
+                      </select>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="monto">Monto</label>
+                      <div class="input-group">
+                        <span class="input-group-addon">$</span>
+                        <input type="text" class="form-control miles" name="monto" id="monto" placeholder="Monto">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Condiciones -->
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso">3</span>Condiciones de pago <small>Cuotas y vencimiento</small></div>
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="cc">Cuotas</label>
+                      <div class="gg-radios">
+                        <input type="radio" name="cuotas" id="cc" class="minimal" value='cc' />&nbsp;
+                        <label for="cc">Si</label>
+                        &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                        <input type="radio" name="cuotas" id="sc" class="minimal" value='sc' checked/>&nbsp;
+                        <label for="sc">No</label>
+                      </div>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="numcuotas">N&uacute;mero Cuotas</label>
+                      <select name="numcuotas" id="numcuotas" class="form-control" disabled >
+                        <option value="">Seleccione N&uacute;mero de Cuotas</option>
+                        <?php for($i=2;$i<=18;$i++){ ?>
+                          <option value="<?php echo $i; ?>"><?php echo $i; ?></option>
+                        <?php } ?>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="montocuota">Monto Cuota Aprox.</label>
+                      <div class="input-group">
+                        <span class="input-group-addon">$</span>
+                        <input type="text" class="form-control" name="montocuota" id="montocuota" placeholder="Monto Cuota" readonly="">
+                      </div>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="fecvencimiento">Fecha Vencimiento</label>
+                      <div class="input-group date form_date" data-date="" data-date-format="dd MM yyyy" data-link-format="yyyy-mm-dd" >
+                        <span class="input-group-addon"><span class="glyphicon glyphicon-calendar"></span></span>
+                        <input class="form-control" size="16" type="text" readonly name="fecvencimiento" id="fecvencimiento" value="<?php echo date('d/m/Y');?>" placeholder="dd/mm/aaaa">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4. Cobro y comprobante -->
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso">4</span>Cobro y comprobante</div>
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="formapago">Forma de Cobro</label>
+                      <select name="formapago" id="formapago" class="form-control" >
+                        <option value="">Seleccione una Forma de Pago</option>
+                        <optgroup label='Asignaci&oacute;n Tradicional'>
+                          <option value="gc">Gasto Com&uacute;n</option>
+                          <option value="ci">Cobro por Lectura Individual</option>
+                          <option value="sc">Sin Cobro</option>
+                          <option value="af">Activo Fijo</option>
+                        </optgroup>
+                        <optgroup label='Fondos'>
+                          <option value="fr">Fondo de Reserva</option>
+                          <?php foreach($fondos as $fondo){ ?>
+                            <option value="<?php echo 'f-'.$fondo->id;?>"><?php echo $e($fondo->nombre);?></option>
+                          <?php } ?>
+                        </optgroup>
+                      </select>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="descripcion">Descripci&oacute;n</label>
+                      <textarea class="form-control" rows="3" name="descripcion" id="descripcion" placeholder="Descripcion" style="height:auto;"></textarea>
+                    </div>
+                  </div>
+                </div>
+
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="userfile">Adjuntar Comprobante <span style="text-transform:none;letter-spacing:0;color:#b0bec5;">(opcional)</span></label>
+                      <div class="gg-file">
+                        <input type="file" id="userfile" name="userfile">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <input type="hidden" name="idcuenta" id="idcuenta" value="0" >
+              </div>
+
+              <div class="gg-form-pie">
+                <button type="submit" class="gg-btn gg-btn-primario"><i class="fa fa-check"></i>Agregar</button>
+                <a href="<?php echo base_url();?>accounts/editar_cuenta" class="gg-btn gg-btn-gris">Volver</a>
+              </div>
+            </form>
+          </div><!-- /.gg-panel -->
+
         </section><!-- /.content -->
 
 
-  <script>
+<script>
 
     $(".form_date").datetimepicker({
         format: "dd/mm/yyyy",

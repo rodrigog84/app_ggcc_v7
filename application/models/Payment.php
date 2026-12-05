@@ -448,14 +448,23 @@ public function get_egresos_totales_by_periodo($comunidadid,$idperiodo){
 												where gp.idpropiedad = ? and gp.saldo > 0 and pe.publica is not null",
 												array((int)$this->session->userdata('comunidadid'),(int)$parametros['idpropiedad']))->row();
 
-				if(is_null($deuda_real) || $deuda_real->deuda <= 0){
-					// nada que pagar: no se registra el abono (evita abonos huerfanos sin cartola ni periodo)
-					$this->ultimo_error_abono = 'sin_deuda';
-					$this->db->trans_rollback();
-					return FALSE;
-				}
+				$sin_deuda = is_null($deuda_real) || $deuda_real->deuda <= 0;
 
-				$parametros['monto'] = $deuda_real->deuda;
+				if(!empty($parametros['validar_deuda'])){
+					// registro manual desde el formulario del administrador: se exige deuda real
+					if($sin_deuda){
+						// nada que pagar: no se registra el abono (evita abonos huerfanos sin cartola ni periodo)
+						$this->ultimo_error_abono = 'sin_deuda';
+						$this->db->trans_rollback();
+						return FALSE;
+					}
+					$parametros['monto'] = $deuda_real->deuda;
+				}elseif($sin_deuda){
+					// pago ya recibido (Webpay / Payku): el dinero existe, asi que si ya no hay deuda se registra como
+					// abono sin periodo (saldo a favor) en lugar de dejar un abono sin cartola
+					$parametros['pagototal'] = '';
+					$parametros['idperiodo'] = null;
+				}
 			}
 
 			$monto_aplicado = 0; // monto efectivamente aplicado a periodos / caja
@@ -743,7 +752,10 @@ public function get_egresos_totales_by_periodo($comunidadid,$idperiodo){
 			// vacio: se revierte todo, incluido el registro en gc_listado_abonos
 			if($monto_aplicado <= 0){
 				$this->ultimo_error_abono = 'sin_aplicar';
-				$this->db->trans_rollback();
+				// se elimina el registro recien insertado (no se usa rollback: si quien llama ya abrio una
+				// transaccion, el rollback anidado de CodeIgniter no revierte nada)
+				$this->db->delete('gc_listado_abonos', array('id' => $listado_abonos_id));
+				$this->db->trans_complete();
 				return FALSE;
 			}
 

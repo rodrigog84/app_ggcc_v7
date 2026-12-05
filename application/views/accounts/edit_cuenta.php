@@ -1,212 +1,204 @@
+<?php
+// Editar cuenta (sin cuotas). Mismos campos (nombres e ids), validaciones y lógica; solo cambia el diseño.
+get_instance()->load->view('payment/_ggcc_estilos');
+$e = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); };
+?>
         <!-- Main content -->
         <section class="content" >
-       <?php if(isset($message)): ?>
-         <div class="row">
-                    <div class="alert alert-<?php echo $classmessage; ?> alert-dismissable">
-                      <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
-                      <h4><i class="icon fa <?php echo $icon;?>"></i> Alerta!</h4>
-                      <?php echo $message;?>
-                    </div>
-          </div>
-          <br>          
-        <?php endif; ?>
 
-          <div class="row">
-            
-            <div class="col-md-12">
+          <?php if(isset($message)){ get_instance()->load->view('accounts/_cuentas_aviso', array('message' => $message, 'classmessage' => $classmessage, 'icon' => $icon)); } ?>
 
-              <div class="box box-primary">
-                <div class="box-header with-border">
-                  <h3 class="box-title">Agregar Cuenta</h3>
-                </div><!-- /.box-header -->
-                <!-- form start -->
-                <form id="basicBootstrapForm" action="<?php echo base_url();?>accounts/submit_cuenta" method="post" role="form" enctype="multipart/form-data">
-                  <div class="box-body">
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="proveedor">Proveedor</label>    
-                              <select name="proveedor" id="proveedor"  class="form-control" >
-                                  <option value="">Seleccione un proveedor</option>
-                                  <?php foreach ($proveedores as $proveedor) { ?>
-                                      <?php $proveedorselected = $proveedor->id == $datos_form['proveedor'] ? "selected" : ""; ?>
-                                      <option value="<?php echo $proveedor->id;?>" <?php echo $proveedorselected;?>><?php echo $proveedor->nombre;?></option>
-                                  <?php } ?>
-                              </select>
-                        </div>
-                      </div>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="tipodoc">Tipo Documento Tributario</label>    
-                              <select name="tipodoc" id="tipodoc"  class="form-control" >
-                                  <option value="">Seleccione un Tipo de Documento</option>
-                                  <?php foreach ($tipodoc as $documento) { ?>
-                                      <?php $documentoselected = $documento->id == $datos_form['tipodoc'] ? "selected" : ""; ?>
-                                      <option value="<?php echo $documento->id;?>" <?php echo $documentoselected;?> ><?php echo $documento->nombre;?></option>
-                                  <?php } ?>
-                              </select>
-                        </div>
-                      </div>   
-                    </div>                 
-
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="documento">Nro. Documento</label>    
-                              <input type="text" class="form-control" name="documento" id="documento" placeholder="Nro. de Documento" value="<?php echo $datos_form['documento']; ?>">
-                        </div>   
-                      </div>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                                <label for="fecdocumento">Fecha Documento</label>
-                                 <div class="input-group date form_date"  data-date="" data-date-format="dd MM yyyy" data-link-format="yyyy-mm-dd" >
-                                    <span class="input-group-addon"><span class="glyphicon glyphicon-calendar"></span></span>
-                                    <input class="form-control" size="16" type="text" readonly name="fecdocumento" id="fecdocumento" value="<?php echo $datos_form['fecdocumento']; ?>" placeholder="dd/mm/aaaa">
-                                     
-                                 </div>
-                        </div> 
-                      </div>  
-                    </div>
-
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="concepto">Concepto</label>  
-                              <?php $label_concepto = ""; ?>  
-                              <select name="concepto" id="concepto"  class="form-control"  >
-                                  <option value="">Seleccione un concepto</option>
-                                  <?php foreach ($conceptos as $concepto) { ?>
-                                      <?php if($concepto->idpadre != $label_concepto){
-                                              if($label_concepto != ''){
-                                                  echo "</optgroup>";
-                                              }
-                                              echo "<optgroup label='". $concepto->nombrepadre . "''>";
-                                              $label_concepto = $concepto->idpadre;
-                                      } ?>                                  
-                                      <?php $conceptoselected = $concepto->id == $datos_form['concepto'] ? "selected" : ""; ?>
-                                      <?php if(!($concepto->idpadre == '' && $concepto->hijos > 0)){ ?>
-                                        <option value="<?php echo $concepto->id;?>" <?php echo $conceptoselected;?> ><?php echo $concepto->nombre;?></option>
-                                       <?php } ?> 
-                                  <?php } 
-                                        if($label_concepto != ''){
-                                          echo "</optgroup>";
-                                        } ?>                                
-                              </select>
-                        </div>   
-                      </div>
-
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                              <label for="monto">Monto</label>    
-                              <div class="input-group">
-                                <span class="input-group-addon">$</span>
-                                <input type="text" class="form-control miles" name="monto" id="monto" placeholder="Monto" value="<?php echo $datos_form['monto']; ?>" <?php echo $datos_form['abonado'] > 0 ? 'readonly' : ''; ?> >
-                              </div>
-                        </div>   
-                      </div>
-                    </div>
-
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                            <label for="fecvencimiento">Fecha Vencimiento</label>
-                              <div class="input-group date form_date"  data-date="" data-date-format="dd MM yyyy" data-link-format="yyyy-mm-dd" >
-                                 <span class="input-group-addon"><span class="glyphicon glyphicon-calendar"></span></span>                              
-                                <input class="form-control" size="16" type="text" readonly name="fecvencimiento" id="fecvencimiento" value="<?php echo $datos_form['fecvencimiento']; ?>" placeholder="dd/mm/aaaa">
-
-                              </div>
-                        </div>   
-                      </div>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                            <?php if($datos_form['formapago'] == 'gc'){ 
-                                $gc_selected = 'selected';
-                                $fr_selected = '';
-                                $sc_selected = '';
-                                $af_selected = '';
-                              }else if($datos_form['formapago'] == 'fr'){
-                                $gc_selected = '';
-                                $fr_selected = 'selected';
-                                $sc_selected = '';
-                                $af_selected = '';
-                                }else if($datos_form['formapago'] == 'sc'){
-                                $gc_selected = '';
-                                $fr_selected = '';
-                                $sc_selected = 'selected';
-                                $af_selected = '';
-                                }else if($datos_form['formapago'] == 'af'){
-                                $gc_selected = '';
-                                $fr_selected = '';
-                                $sc_selected = '';
-                                $af_selected = 'selected';
-                                }else if($datos_form['formapago'] == 'f'){
-                                $gc_selected = '';
-                                $fr_selected = '';
-                                $sc_selected = '';
-                                $af_selected = '';
-                                } ?>
-                              <label for="formapago">Forma de Cobro</label>    
-                              <select name="formapago" id="formapago"  class="form-control" >
-                                  <option value="">Seleccione una Forma de Pago</option>
-                                  <optgroup label='Asignaci&oacute;n Tradicional'>
-                                  <option value="gc" <?php echo $gc_selected;?>>Gasto Com&uacute;n</option>
-                                  <option value="sc" <?php echo $sc_selected;?>>Sin Cobro</option>
-                                  <option value="af" <?php echo $af_selected;?>>Activo Fijo</option>
-                                  </optgroup>
-                                  <optgroup label='Fondos'>
-                                      <option value="fr" <?php echo $fr_selected;?>>Fondo de Reserva</option>
-                                      <?php foreach($fondos as $fondo){ ?>
-                                          <?php $f_selected = $datos_form['formapago'] == 'f' && $fondo->id == $datos_form['idfondo'] ? 'selected' : ''; ?>
-                                            <option value="<?php echo 'f-'.$fondo->id;?>" <?php echo $f_selected;?>><?php echo $fondo->nombre;?></option>
-                                      <?php } ?>
-                                  </optgroup>
-                              </select>
-                        </div>
-                      </div>                        
-
-                    </div> 
-
-                    <div class='row'>
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                            <label for="descripcion">Descripci&oacute;n</label>    
-                            <textarea class="form-control" rows="3" name="descripcion" id="descripcion" placeholder="Descripcion" ><?php echo $datos_form['descripcion']; ?></textarea>
-                        </div>  
-                      </div>
-
-                      <div class='col-md-6'>
-                        <div class="form-group">
-                                <div class="form-group">
-                                  <label for="exampleInputFile">Adjuntar Comprobante</label>
-                                  <input type="file" id="userfile" name="userfile">
-                                </div>
-                        </div>  
-                      </div> 
-                      <div class='col-md-6'>
-                          <?php if($datos_form['nombrearchivo'] != ''){ ?>
-                        <center><a href="<?php echo base_url(); ?>uploads/cuentas/<?php echo $this->session->userdata('comunidadid')."/".$datos_form['nombrearchivo'];?>" target="_blank" data-toggle="tooltip" title="Abrir Comprobante"><h4 class="glyphicon glyphicon-paperclip"></h4></a></center>
-                          <?php } ?>
-                      </div>                      
-                      <input type="hidden" name="idcuenta" id="idcuenta" value="<?php echo $datos_form['idcuenta']; ?>" >
-                     
-                    </div>
-
-
-                  </div><!-- /.box-body -->
-                  <div class="box-footer">
-                    <button type="submit" class="btn btn-success" <?php if (!$existe){ echo "disabled";} ?> >Agregar</button>
-                    &nbsp;&nbsp;
-                    <a href="javascript:history.back(1)" class="btn btn-default">Volver</a>
-                  </div>
-                </form>
-              </div><!-- /.box -->
-
+          <!-- Encabezado -->
+          <div class="gg-hero">
+            <div class="gg-hero-ico"><i class="fa fa-pencil"></i></div>
+            <div class="gg-hero-main">
+              <h2 class="gg-hero-tit">Editar Cuenta <small>Documento <?php echo $e($datos_form['documento']); ?></small></h2>
+              <div class="gg-hero-sub"><i class="fa fa-building-o"></i><?php echo $e($this->session->userdata('comunidadnombre')); ?></div>
+            </div>
+            <div class="gg-hero-acc">
+              <a href="<?php echo base_url();?>accounts/editar_cuenta" class="gg-btn gg-btn-gris"><i class="fa fa-arrow-left"></i>Volver al listado</a>
             </div>
           </div>
+
+          <?php if($datos_form['abonado'] > 0){ ?>
+            <div class="gg-aviso gg-aviso-warning" role="alert">
+              <div class="gg-aviso-ico"><i class="fa fa-lock"></i></div>
+              <div class="gg-aviso-txt"><strong>Cuenta con abonos</strong>El monto no se puede modificar porque la cuenta ya tiene abonos registrados.</div>
+            </div>
+          <?php } ?>
+
+          <div class="gg-panel">
+            <!-- form start -->
+            <form id="basicBootstrapForm" class="gg-form" action="<?php echo base_url();?>accounts/submit_cuenta" method="post" role="form" enctype="multipart/form-data">
+
+              <!-- 1. Documento -->
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso">1</span>Documento</div>
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="proveedor">Proveedor</label>
+                      <select name="proveedor" id="proveedor" class="form-control" >
+                        <option value="">Seleccione un proveedor</option>
+                        <?php foreach ($proveedores as $proveedor) { ?>
+                          <?php $proveedorselected = $proveedor->id == $datos_form['proveedor'] ? "selected" : ""; ?>
+                          <option value="<?php echo $proveedor->id;?>" <?php echo $proveedorselected;?>><?php echo $e($proveedor->nombre);?></option>
+                        <?php } ?>
+                      </select>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="tipodoc">Tipo Documento Tributario</label>
+                      <select name="tipodoc" id="tipodoc" class="form-control" >
+                        <option value="">Seleccione un Tipo de Documento</option>
+                        <?php foreach ($tipodoc as $documento) { ?>
+                          <?php $documentoselected = $documento->id == $datos_form['tipodoc'] ? "selected" : ""; ?>
+                          <option value="<?php echo $documento->id;?>" <?php echo $documentoselected;?> ><?php echo $e($documento->nombre);?></option>
+                        <?php } ?>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="documento">Nro. Documento</label>
+                      <input type="text" class="form-control" name="documento" id="documento" placeholder="Nro. de Documento" value="<?php echo $e($datos_form['documento']); ?>">
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="fecdocumento">Fecha Documento</label>
+                      <div class="input-group date form_date" data-date="" data-date-format="dd MM yyyy" data-link-format="yyyy-mm-dd" >
+                        <span class="input-group-addon"><span class="glyphicon glyphicon-calendar"></span></span>
+                        <input class="form-control" size="16" type="text" readonly name="fecdocumento" id="fecdocumento" value="<?php echo $e($datos_form['fecdocumento']); ?>" placeholder="dd/mm/aaaa">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Detalle -->
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso">2</span>Detalle de la cuenta</div>
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="concepto">Concepto</label>
+                      <?php $label_concepto = ""; ?>
+                      <select name="concepto" id="concepto" class="form-control" >
+                        <option value="">Seleccione un concepto</option>
+                        <?php foreach ($conceptos as $concepto) { ?>
+                          <?php if($concepto->idpadre != $label_concepto){
+                                  if($label_concepto != ''){
+                                      echo "</optgroup>";
+                                  }
+                                  echo "<optgroup label='". $e($concepto->nombrepadre) . "'>";
+                                  $label_concepto = $concepto->idpadre;
+                          } ?>
+                          <?php $conceptoselected = $concepto->id == $datos_form['concepto'] ? "selected" : ""; ?>
+                          <?php if(!($concepto->idpadre == '' && $concepto->hijos > 0)){ ?>
+                            <option value="<?php echo $concepto->id;?>" <?php echo $conceptoselected;?> ><?php echo $e($concepto->nombre);?></option>
+                          <?php } ?>
+                        <?php }
+                              if($label_concepto != ''){
+                                echo "</optgroup>";
+                              } ?>
+                      </select>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="monto">Monto</label>
+                      <div class="input-group">
+                        <span class="input-group-addon">$</span>
+                        <input type="text" class="form-control miles" name="monto" id="monto" placeholder="Monto" value="<?php echo $e($datos_form['monto']); ?>" <?php echo $datos_form['abonado'] > 0 ? 'readonly' : ''; ?> >
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. Vencimiento y cobro -->
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso">3</span>Vencimiento y cobro</div>
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="fecvencimiento">Fecha Vencimiento</label>
+                      <div class="input-group date form_date" data-date="" data-date-format="dd MM yyyy" data-link-format="yyyy-mm-dd" >
+                        <span class="input-group-addon"><span class="glyphicon glyphicon-calendar"></span></span>
+                        <input class="form-control" size="16" type="text" readonly name="fecvencimiento" id="fecvencimiento" value="<?php echo $e($datos_form['fecvencimiento']); ?>" placeholder="dd/mm/aaaa">
+                      </div>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <?php
+                        $gc_selected = $datos_form['formapago'] == 'gc' ? 'selected' : '';
+                        $fr_selected = $datos_form['formapago'] == 'fr' ? 'selected' : '';
+                        $sc_selected = $datos_form['formapago'] == 'sc' ? 'selected' : '';
+                        $af_selected = $datos_form['formapago'] == 'af' ? 'selected' : '';
+                      ?>
+                      <label for="formapago">Forma de Cobro</label>
+                      <select name="formapago" id="formapago" class="form-control" >
+                        <option value="">Seleccione una Forma de Pago</option>
+                        <optgroup label='Asignaci&oacute;n Tradicional'>
+                          <option value="gc" <?php echo $gc_selected;?>>Gasto Com&uacute;n</option>
+                          <option value="sc" <?php echo $sc_selected;?>>Sin Cobro</option>
+                          <option value="af" <?php echo $af_selected;?>>Activo Fijo</option>
+                        </optgroup>
+                        <optgroup label='Fondos'>
+                          <option value="fr" <?php echo $fr_selected;?>>Fondo de Reserva</option>
+                          <?php foreach($fondos as $fondo){ ?>
+                            <?php $f_selected = $datos_form['formapago'] == 'f' && $fondo->id == $datos_form['idfondo'] ? 'selected' : ''; ?>
+                            <option value="<?php echo 'f-'.$fondo->id;?>" <?php echo $f_selected;?>><?php echo $e($fondo->nombre);?></option>
+                          <?php } ?>
+                        </optgroup>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4. Descripción y comprobante -->
+              <div class="gg-form-sec">
+                <div class="gg-form-tit"><span class="gg-paso">4</span>Descripci&oacute;n y comprobante</div>
+                <div class='row'>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="descripcion">Descripci&oacute;n</label>
+                      <textarea class="form-control" rows="3" name="descripcion" id="descripcion" placeholder="Descripcion" style="height:auto;"><?php echo $e($datos_form['descripcion']); ?></textarea>
+                    </div>
+                  </div>
+                  <div class='col-md-6'>
+                    <div class="form-group">
+                      <label for="userfile">Adjuntar Comprobante <span style="text-transform:none;letter-spacing:0;color:#b0bec5;">(opcional)</span></label>
+                      <div class="gg-file">
+                        <input type="file" id="userfile" name="userfile">
+                        <?php if($datos_form['nombrearchivo'] != ''){ ?>
+                          <div style="margin-top:10px;"><a class="gg-link" href="<?php echo base_url(); ?>uploads/cuentas/<?php echo $this->session->userdata('comunidadid')."/".$datos_form['nombrearchivo'];?>" target="_blank" data-toggle="tooltip" title="Abrir Comprobante"><i class="fa fa-paperclip"></i> Ver comprobante actual</a></div>
+                        <?php } ?>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <input type="hidden" name="idcuenta" id="idcuenta" value="<?php echo $e($datos_form['idcuenta']); ?>" >
+              </div>
+
+              <div class="gg-form-pie">
+                <button type="submit" class="gg-btn gg-btn-primario" <?php if (!$existe){ echo "disabled";} ?> ><i class="fa fa-check"></i>Guardar cambios</button>
+                <a href="javascript:history.back(1)" class="gg-btn gg-btn-gris">Volver</a>
+              </div>
+            </form>
+          </div><!-- /.gg-panel -->
+
         </section><!-- /.content -->
 
 
-  <script>
+<script>
 
     $(".form_date").datetimepicker({
         format: "dd/mm/yyyy",

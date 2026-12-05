@@ -29,6 +29,9 @@
 class Payment extends CI_Model
 {
 
+	// motivo por el que add_abono() devolvio FALSE ('sin_deuda', 'sin_aplicar') o null si no hubo error de negocio
+	public $ultimo_error_abono = null;
+
 	public function __construct()
 	{
 		parent::__construct();
@@ -431,6 +434,32 @@ public function get_egresos_totales_by_periodo($comunidadid,$idperiodo){
 			$fechapago = substr($parametros['fechapago'],6,4)."-".substr($parametros['fechapago'],3,2)."-".substr($parametros['fechapago'],0,2);
 			$fechadeposito = substr($parametros['fechadeposito'],6,4)."-".substr($parametros['fechadeposito'],3,2)."-".substr($parametros['fechadeposito'],0,2);
 
+			// Bloquea la propiedad mientras dura la transaccion: dos abonos simultaneos (otra pestana, reintento)
+			// se ejecutan uno despues del otro y el segundo ve la deuda ya rebajada por el primero.
+			$this->db->query("select id from gc_propiedad where id = ? for update", array((int)$parametros['idpropiedad']));
+			$this->ultimo_error_abono = null;
+
+			if($parametros['pagototal'] == 'on'){
+				// el pago total se calcula con la deuda REAL al momento de registrar (no con el valor que traia el
+				// formulario cuando se abrio): suma de periodos publicados con saldo pendiente
+				$deuda_real = $this->db->query("select ifnull(sum(gp.saldo),0) as deuda
+												from gc_ggcc_propiedad gp
+												inner join gc_periodo_estado pe on pe.idperiodo = gp.idperiodo and pe.idcomunidad = ?
+												where gp.idpropiedad = ? and gp.saldo > 0 and pe.publica is not null",
+												array((int)$this->session->userdata('comunidadid'),(int)$parametros['idpropiedad']))->row();
+
+				if(is_null($deuda_real) || $deuda_real->deuda <= 0){
+					// nada que pagar: no se registra el abono (evita abonos huerfanos sin cartola ni periodo)
+					$this->ultimo_error_abono = 'sin_deuda';
+					$this->db->trans_rollback();
+					return FALSE;
+				}
+
+				$parametros['monto'] = $deuda_real->deuda;
+			}
+
+			$monto_aplicado = 0; // monto efectivamente aplicado a periodos / caja
+
 			$monto = $parametros['monto'];
 
 			// guarda cartola de caja
@@ -533,6 +562,7 @@ public function get_egresos_totales_by_periodo($comunidadid,$idperiodo){
 						);
 						
 						$this->db->insert('gc_cartola_caja', $data);
+						$monto_aplicado += $monto;
 						//array_push($array_envio_comprobante,$cartola_propiedad_id);
 
 						$monto = 0;
@@ -581,6 +611,7 @@ public function get_egresos_totales_by_periodo($comunidadid,$idperiodo){
 						);
 						
 						$this->db->insert('gc_cartola_caja', $data);
+						$monto_aplicado += $monto_abonado;
 						
 						//array_push($array_envio_comprobante,$cartola_propiedad_id);
 						//$this->generar_mail_abono($this->session->userdata('comunidadid'),$ggcc_propiedad->idpropiedad,$cartola_propiedad_id);
@@ -631,6 +662,7 @@ public function get_egresos_totales_by_periodo($comunidadid,$idperiodo){
 						);
 						
 						$this->db->insert('gc_cartola_caja', $data);					
+						$monto_aplicado += $ggcc_propiedad->saldo;
 
 						//$this->generar_mail_abono($this->session->userdata('comunidadid'),$ggcc_propiedad->idpropiedad,$cartola_propiedad_id);
 						//array_push($array_envio_comprobante,$cartola_propiedad_id);
@@ -683,6 +715,7 @@ public function get_egresos_totales_by_periodo($comunidadid,$idperiodo){
 							);
 							
 							$this->db->insert('gc_cartola_caja', $data);							
+							$monto_aplicado += $monto;
 							// rebaja deuda propiedad
 							/*$this->db->query("update gc_cartola_propiedad set 
 																		adicional =  " . $monto . "
@@ -706,15 +739,23 @@ public function get_egresos_totales_by_periodo($comunidadid,$idperiodo){
 
 			}
 
-			// rebaja deuda propiedad
+			// si no se aplico nada (sin cartola de propiedad ni de caja) no se deja registrado un abono
+			// vacio: se revierte todo, incluido el registro en gc_listado_abonos
+			if($monto_aplicado <= 0){
+				$this->ultimo_error_abono = 'sin_aplicar';
+				$this->db->trans_rollback();
+				return FALSE;
+			}
+
+			// rebaja deuda propiedad (por lo realmente aplicado)
 			$this->db->query("update gc_propiedad set 
-														saldo = saldo - " . $parametros['monto'] . ",
-														saldo_publicado = saldo_publicado - " . $parametros['monto'] . "
+														saldo = saldo - " . $monto_aplicado . ",
+														saldo_publicado = saldo_publicado - " . $monto_aplicado . "
 														where id = " . $parametros['idpropiedad']);
 
 			//aumenta flujo de caja de comunidad			
 			$this->db->query("update gc_comunidad set 
-														caja = caja + " . $parametros['monto'] . "
+														caja = caja + " . $monto_aplicado . "
 														where id = " . $this->session->userdata('comunidadid'));
 
 

@@ -59,6 +59,10 @@ class Payments extends CI_Controller {
 				$vars['message'] = "Este formulario ya fue enviado o expiró, por lo que no se registró un nuevo abono. Revise el listado de abonos antes de volver a intentarlo";
 				$vars['classmessage'] = 'warning';
 				$vars['icon'] = 'fa-warning';
+			}elseif($resultid == 7){
+				$vars['message'] = "No se registró el abono: la propiedad no tiene deuda pendiente (es posible que ya se haya pagado). Revise el listado de abonos antes de volver a intentarlo";
+				$vars['classmessage'] = 'warning';
+				$vars['icon'] = 'fa-warning';
 			}elseif($resultid == 6){
 				$vars['message'] = "No se registró el abono: hace menos de 2 minutos ya se registró uno idéntico (misma propiedad, monto, forma y fecha de pago), comprobante N° " . $this->session->flashdata('abonar_ggcc_folio') . ". Si realmente corresponde a otro pago, espere 2 minutos e inténtelo nuevamente";
 				$vars['classmessage'] = 'warning';
@@ -279,7 +283,8 @@ class Payments extends CI_Controller {
 			$listado_abonos_id = $this->payment->add_abono($parametros);
 
 			if(!$listado_abonos_id){
-				$this->session->set_flashdata('abonar_ggcc_result',3);
+				// pago total sin deuda pendiente (p.ej. ya se pagó desde otra pestaña): no se registró nada
+				$this->session->set_flashdata('abonar_ggcc_result',$this->payment->ultimo_error_abono == 'sin_deuda' ? 7 : 3);
 				redirect('payments/abonar_ggcc');
 			}
 

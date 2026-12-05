@@ -3409,6 +3409,18 @@ class Admins extends CI_Controller
             $this->session->keep_flashdata('fechadesde_conc');
             $this->session->keep_flashdata('fechahasta_conc');
 
+            // movimiento sin detalle (registro incompleto o de otra comunidad): se avisa en vez de mostrar errores
+            if (empty($movimiento)) {
+                $content = array(
+                    'menu' => 'Administraci&oacute;n',
+                    'title' => 'Administraci&oacute;n',
+                    'subtitle' => 'Conciliaci&oacute;n de Movimiento'
+                );
+                $vars['content_menu'] = $content;
+                $vars['content_view'] = 'admin/conciliar_movimiento_no_encontrado';
+                $this->load->view('template', $vars);
+                return;
+            }
 
             //$movimiento = $tipo_movimiento == 'p' ? $this->account->get_mov_pago_by_id($idmovimiento) : $this->account->get_mov_abono_by_id($idmovimiento);
             //var_dump($movimiento); exit;
